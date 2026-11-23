@@ -67,5 +67,7 @@ export class EnviroPost {
    // officer_statement: string = '';
    signature: string = '';
    offence_images: string[] = [];
+   case_key: string = '';
+   image_meta: { key: string; label: '' | 'offender' | 'evidence' | 'other' }[] = [];
    notebook_entries: NotebookEntry = new NotebookEntry();
 }

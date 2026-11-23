@@ -10,7 +10,7 @@ import { HttpClient } from '@angular/common/http';
 
 import { Clipboard } from '@capacitor/clipboard';
 import { AlertController, Platform } from '@ionic/angular';
-import { Observable, Subscriber, isEmpty } from 'rxjs';
+import { firstValueFrom, Observable, Subscriber, isEmpty } from 'rxjs';
 
 import { LoadingService } from '../../services/loading.service';
 import { User } from '../../models/user';
@@ -27,6 +27,12 @@ import { QueueSyncService } from '../../services/queue-sync.service';
 import { App as CapacitorApp } from '@capacitor/app';
 import { OnDestroy } from '@angular/core';
 import { Site } from '../../models/site';
+import {
+    canStartOffender2FromOutstanding,
+    freshFpnBlockMessage,
+    OutstandingNotebook,
+    sameIssuedTicket,
+} from '../../helpers/notebook-gate';
 
 import { CapacitorConfig } from '@capacitor/cli';
 
@@ -51,6 +57,7 @@ export class DashboardPage implements OnInit, OnDestroy {
     token: string = '';
 
     recent_fpns: any [] = [];
+    refreshing = false;
 
     user: User;
     selected_site: any = null; // Variable to hold selected site
@@ -99,6 +106,18 @@ export class DashboardPage implements OnInit, OnDestroy {
 
     get patrolHours(): string {
         return this.patrol.getHoursText();
+    }
+
+    get notebookHold(): string {
+        return freshFpnBlockMessage(this.data.getNotebookGate()) || '';
+    }
+
+    get pendingNotebooks(): OutstandingNotebook[] {
+        return this.data.getNotebookGate().outstanding.filter((entry) => !this.recentListHas(entry));
+    }
+
+    get dataOffender2InProgress(): boolean {
+        return this.data.isOffender2Draft();
     }
 
 
@@ -310,6 +329,95 @@ export class DashboardPage implements OnInit, OnDestroy {
         this.loadData();
     }
 
+    async refreshHome(): Promise<void> {
+        if (this.refreshing) {
+            return;
+        }
+
+        const site = this.selected_site || this.data.getSelectedSite();
+        const siteId = Number(site?.id || 0);
+        if (!siteId) {
+            this.presentAlert('Wait', 'Select a site before refreshing.');
+            return;
+        }
+
+        this.refreshing = true;
+        this.loading.showLoading();
+
+        const recentRequest = this.user?.id > 0
+            ? firstValueFrom(this.api.getRecentFPNs(this.user.id))
+            : Promise.resolve(null);
+
+        const [fpnData, recent] = await Promise.allSettled([
+            firstValueFrom(this.api.getFPNData(siteId)),
+            recentRequest,
+        ]);
+
+        let fpnUpdated = false;
+        let recentUpdated = false;
+
+        if (fpnData.status === 'fulfilled') {
+            try {
+                this.data.applyFPNData(fpnData.value);
+                fpnUpdated = true;
+            } catch (error) {
+                console.error('Error applying FPN data:', error);
+            }
+        }
+
+        if (recent.status === 'fulfilled' && recent.value) {
+            this.recent_fpns = recent.value.data || [];
+            this.data.syncNotebookGate(this.recent_fpns);
+            recentUpdated = true;
+        }
+
+        this.user = this.data.getUser() || this.user;
+        this.selected_site = this.data.getSelectedSite() || this.selected_site;
+        this.app_log = this.data.getAppLog() || this.app_log;
+        this.refreshing = false;
+        this.loading.hideLoading();
+
+        const wantedRecent = this.user?.id > 0;
+        if (fpnUpdated && recentUpdated) {
+            this.presentAlert('Updated', 'FPN data and recent FPNs are up to date.');
+            return;
+        }
+
+        if (fpnUpdated && !wantedRecent) {
+            this.presentAlert('Updated', 'FPN data is up to date.');
+            return;
+        }
+
+        if (fpnUpdated) {
+            this.presentAlert('Partial update', `FPN data is up to date. Recent FPNs could not be loaded. ${this.refreshErrorMessage(recent.status === 'rejected' ? recent.reason : null)}`);
+            return;
+        }
+
+        if (recentUpdated) {
+            this.presentAlert('Partial update', `Recent FPNs are up to date. FPN data could not be loaded. ${this.refreshErrorMessage(fpnData.status === 'rejected' ? fpnData.reason : null)}`);
+            return;
+        }
+
+        const reason = fpnData.status === 'rejected' ? fpnData.reason : (recent.status === 'rejected' ? recent.reason : null);
+        this.presentAlert('Error', this.refreshErrorMessage(reason));
+    }
+
+    private refreshErrorMessage(error: any): string {
+        if (error?.status == 500) {
+            return 'Server error. Please contact support.';
+        }
+        if (error?.status == 401) {
+            return 'Please log in again.';
+        }
+        if (error?.status == 0) {
+            return 'No internet connection. Find better reception and try again.';
+        }
+        if (error?.status == 429) {
+            return 'Too many requests. Wait a moment and try again.';
+        }
+        return error?.message || 'Unable to refresh.';
+    }
+
     getImageUrl(prefix: string) { 
         let url: string = this.url + '/' + prefix;
         return url;
@@ -363,8 +471,8 @@ export class DashboardPage implements OnInit, OnDestroy {
         if (this.user?.id > 0) {
             this.api.getRecentFPNs(this.user.id).subscribe({
                 next: (response) => {
-                    this.recent_fpns = response.data;
-                    // console.log('Response:', response);
+                    this.recent_fpns = response.data || [];
+                    this.data.syncNotebookGate(this.recent_fpns);
                 },
                 // error: (error) => {
                     // console.error('Error:', error);
@@ -489,12 +597,63 @@ export class DashboardPage implements OnInit, OnDestroy {
 
     notebookEntry(fpn: any) {
         this.router.navigate(['/notebook', fpn.id], { queryParams: { fpn_number: fpn.fpn_number } });
-
-        console.log(fpn.notebook_entry);//notebook_entry
     }
 
     notebookEntryIsEmpty(fpn: any): boolean {
         return !fpn.notebook_entry || fpn.notebook_entry.length === 0;
+    }
+
+    canOffender2(fpn: any): boolean {
+        const gate = this.data.getNotebookGate();
+        if (!canStartOffender2FromOutstanding(gate) || this.data.isOffender2Draft() || !this.notebookEntryIsEmpty(fpn)) {
+            return false;
+        }
+
+        const open = gate.outstanding[0];
+        if (!open.enviroId && !open.fpnNumber) {
+            return true;
+        }
+
+        return sameIssuedTicket(open, {
+            enviroId: Number(fpn.id) || 0,
+            fpnNumber: String(fpn.fpn_number || ''),
+            localId: '',
+        });
+    }
+
+    startOffender2(fpn?: any): void {
+        if (this.data.isOffender2Draft()) {
+            this.router.navigate(['/enviro']);
+            return;
+        }
+
+        if (!this.data.startSecondOffender(fpn)) {
+            this.presentAlert(
+                'Notebook required',
+                freshFpnBlockMessage(this.data.getNotebookGate()) || 'Complete the outstanding notebook entry before issuing another FPN.'
+            );
+            return;
+        }
+
+        this.router.navigate(['/enviro']);
+    }
+
+    openOutstandingNotebook(entry: OutstandingNotebook): void {
+        const id = entry.enviroId > 0 ? entry.enviroId : 0;
+        this.router.navigate(['/notebook', id], {
+            queryParams: {
+                fpn_number: entry.fpnNumber,
+                local_id: entry.localId,
+            },
+        });
+    }
+
+    private recentListHas(entry: OutstandingNotebook): boolean {
+        return this.recent_fpns.some((fpn) => sameIssuedTicket(entry, {
+            enviroId: Number(fpn?.id) || 0,
+            fpnNumber: String(fpn?.fpn_number || ''),
+            localId: '',
+        }));
     }
       
 

@@ -42,6 +42,7 @@
             </div>
 
             <div class="ep-ticket__actions" style="margin-top: 10px;">
+                <ion-button *ngIf="needsNotebook(enviro_post)" size="small" (click)="openNotebook(enviro_post)">Notebook</ion-button>
                 <ion-button *ngIf="!enviro_post.html_bool" size="small" (click)="generateTicket(enviro_post)">Generate ticket</ion-button>
                 <ion-button size="small" color="dark" (click)="printOfflineTicket(enviro_post)">Print</ion-button>
                 <ion-button *ngIf="enviro_post.html_bool" size="small" color="danger" (click)="enviro_post.html_bool = false">Close preview</ion-button>

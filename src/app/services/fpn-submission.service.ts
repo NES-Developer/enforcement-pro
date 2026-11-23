@@ -299,6 +299,8 @@ export class FpnSubmissionService {
 
     private prepareServerPayload(enviroPost: EnviroPost): EnviroPost {
         const payload = this.cloneEnviroPost(enviroPost);
+        delete (payload as any).case_key;
+        delete (payload as any).image_meta;
 
         if (this.isFormOffenceOrder(payload)) {
             const offence = payload.offence_id;

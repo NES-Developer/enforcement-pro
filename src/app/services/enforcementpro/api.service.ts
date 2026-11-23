@@ -38,6 +38,10 @@ export class ApiService {
         return this.appHttp.post(`${this.baseUrl}/enviro/notebook`, data);
     }
 
+    reviewPhoto(data: { case_key: string; image_key: string; label: string; image: string; offence?: string }): Observable<any> {
+        return this.appHttp.post(`${this.baseUrl}/enviro/ai-review`, data, { timeoutMs: 70000 });
+    }
+
     postTrack(data: AppLog): Observable<any> {
         if (data && Object.prototype.hasOwnProperty.call(data, 'zone_id')) {
             delete (data as any).zone_id;

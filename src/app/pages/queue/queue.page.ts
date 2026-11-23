@@ -22,7 +22,9 @@ import { TrackingService } from '../../services/tracking.service';
 import { ThermalPrinterService } from '../../services/thermal-printer.service';
 import { OfflineTicketService } from '../../services/offline-ticket.service';
 import { QueueSyncService } from '../../services/queue-sync.service';
-import { enviroStepperStep, findFirstMissingFpnField } from '../../helpers/fpn-core-validation';
+import { enviroStepperStep, findFirstMissingFpnField, findFirstMissingNotebookField } from '../../helpers/fpn-core-validation';
+import { issuedIdentity } from '../../helpers/notebook-gate';
+import { AiPrefillService } from '../../services/ai-prefill.service';
 
 @Component({
   selector: 'app-queue',
@@ -60,7 +62,8 @@ export class QueuePage implements OnInit {
         private tracking: TrackingService,
         private printer: ThermalPrinterService,
         private offlineTicket: OfflineTicketService,
-        private queueSync: QueueSyncService
+        private queueSync: QueueSyncService,
+        private aiPrefill: AiPrefillService
     ) {
 
         // this.auth.checkLoggedIn();
@@ -270,6 +273,8 @@ export class QueuePage implements OnInit {
                 }
 
                 this.presentAlert('Success', 'Successfully posted FPN. FPN Number: ' + fpn.fpn_number + ' has been copied to your clipboard.');
+                this.data.noteFpnIssued(enviro_post, result.response, false);
+                this.settleAi(enviro_post, result.response);
                 this.data.spliceEnviroQue(enviro_post);
                 this.refresh();
                 return;
@@ -280,6 +285,8 @@ export class QueuePage implements OnInit {
                     this.offlineTicket.printFor(enviro_post).catch(() => undefined);
                 }
                 this.queueSync.start();
+                this.data.noteFpnIssued(enviro_post, result.response, false);
+                this.settleAi(enviro_post, result.response);
                 this.refresh();
                 return;
             }
@@ -526,6 +533,27 @@ export class QueuePage implements OnInit {
 
           throw error; // Re-throw error if further handling is required
         }
+    }
+
+    private settleAi(enviro_post: EnviroPost, response: any): void {
+        const match = issuedIdentity(enviro_post, response);
+        this.aiPrefill.linkIssued(enviro_post.case_key, match);
+        if (!findFirstMissingNotebookField(enviro_post)) {
+            this.aiPrefill.forget({ ...match, caseKey: enviro_post.case_key });
+        }
+    }
+
+    needsNotebook(enviro_post: EnviroPost): boolean {
+        return !!enviro_post?.local_id && !!findFirstMissingNotebookField(enviro_post);
+    }
+
+    openNotebook(enviro_post: EnviroPost): void {
+        this.router.navigate(['/notebook', enviro_post.enviro_id || 0], {
+            queryParams: {
+                local_id: enviro_post.local_id,
+                fpn_number: enviro_post.fpn_number || '',
+            },
+        });
     }
 
     editFPN(enviro_post: EnviroPost) {

@@ -13,11 +13,19 @@
   <p class="ep-evidence__count">{{ photoCount }} of {{ maxPhotos }} photos attached</p>
 
   <div class="ep-photo-grid" *ngIf="photoCount">
-    <div class="ep-photo-tile" *ngFor="let src of enviro_post.offence_images; let idx = index">
-      <img [src]="src" alt="" />
-      <button type="button" (click)="removePhoto(idx)" aria-label="Remove photo">
-        <ion-icon name="trash"></ion-icon>
-      </button>
+    <div class="ep-photo-card" *ngFor="let src of enviro_post.offence_images; let idx = index">
+      <div class="ep-photo-tile">
+        <img [src]="src" alt="" />
+        <button type="button" (click)="removePhoto(idx)" aria-label="Remove photo">
+          <ion-icon name="trash"></ion-icon>
+        </button>
+      </div>
+      <div class="ep-photo-labels">
+        <button type="button" [class.is-on]="labelFor(idx) === 'offender'" (click)="setLabel(idx, 'offender')">Offender</button>
+        <button type="button" [class.is-on]="labelFor(idx) === 'evidence'" (click)="setLabel(idx, 'evidence')">Evidence</button>
+        <button type="button" [class.is-on]="labelFor(idx) === 'other'" (click)="setLabel(idx, 'other')">Other</button>
+      </div>
+      <p class="ep-photo-status" *ngIf="statusFor(idx)">{{ statusFor(idx) }}</p>
     </div>
   </div>
 

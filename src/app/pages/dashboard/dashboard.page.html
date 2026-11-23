@@ -17,6 +17,10 @@
             Change site
           </ion-button>
         </div>
+        <ion-button expand="block" fill="outline" color="light" class="ep-hero__refresh" [disabled]="refreshing" (click)="refreshHome()">
+          <ion-icon slot="start" name="refresh-outline"></ion-icon>
+          Refresh
+        </ion-button>
       </section>
 
       <section class="ep-patrol" [class.is-active]="isOnPatrol">
@@ -80,6 +84,31 @@
         </ion-button>
       </div>
 
+      <section class="ep-section" style="margin-top: 14px;" *ngIf="notebookHold">
+        <p class="ep-note">{{ notebookHold }}</p>
+      </section>
+
+      <section class="ep-section" style="margin-top: 14px;" *ngIf="pendingNotebooks.length">
+        <div class="ep-section__head">
+          <p class="ep-kicker">Still to write up</p>
+          <h2>Notebook needed</h2>
+        </div>
+        <article class="ep-ticket" *ngFor="let entry of pendingNotebooks">
+          <div class="ep-ticket__top">
+            <div>
+              <h3 class="ep-ticket__title">{{ entry.fpnNumber || 'Queued FPN' }}</h3>
+              <p class="ep-ticket__meta">{{ entry.place.offenceLocation }}</p>
+            </div>
+          </div>
+          <div class="ep-ticket__actions">
+            <ion-button size="small" (click)="openOutstandingNotebook(entry)">Notebook</ion-button>
+            <ion-button *ngIf="entry.allowsOffender2 && !dataOffender2InProgress" size="small" color="secondary" (click)="startOffender2()">
+              Offender 2
+            </ion-button>
+          </div>
+        </article>
+      </section>
+
       <section class="ep-section" style="margin-top: 14px;">
         <div class="ep-section__head">
           <p class="ep-kicker">Recent tickets</p>
@@ -102,6 +131,9 @@
           <div class="ep-ticket__actions">
             <ion-button *ngIf="notebookEntryIsEmpty(fpn)" size="small" (click)="notebookEntry(fpn)">
               Notebook
+            </ion-button>
+            <ion-button *ngIf="canOffender2(fpn)" size="small" color="secondary" (click)="startOffender2(fpn)">
+              Offender 2
             </ion-button>
             <ion-button size="small" color="medium" (click)="copyFPNNumber(fpn.fpn_number)">Copy</ion-button>
             <ion-button size="small" color="dark" (click)="printFPN(fpn)">Print</ion-button>

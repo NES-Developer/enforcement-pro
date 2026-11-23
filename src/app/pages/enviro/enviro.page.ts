@@ -24,10 +24,21 @@ import { BackgroundTaskService } from '../../services/background-task.service';
 import { FpnSubmissionService } from '../../services/fpn-submission.service';
 import { PatrolService } from '../../services/patrol.service';
 import { TrackingService } from '../../services/tracking.service';
+import { AiPrefillService } from '../../services/ai-prefill.service';
 import { ThermalPrinterService } from '../../services/thermal-printer.service';
 import { OfflineTicketService } from '../../services/offline-ticket.service';
 import { QueueSyncService } from '../../services/queue-sync.service';
-import { enviroStepperStep, findFirstMissingFpnField } from '../../helpers/fpn-core-validation';
+import { enviroStepperStep, findFirstMissingFpnField, findFirstMissingNotebookField, hasInProgressFpnDraft } from '../../helpers/fpn-core-validation';
+import {
+    canIssueFpn,
+    canOfferOffender2,
+    canStartFreshFpn,
+    freshFpnBlockMessage,
+    issuedIdentity,
+    OffenderPlace,
+    placeFromEnviro,
+    sameIssuedTicket,
+} from '../../helpers/notebook-gate';
 
 
 @Component({
@@ -47,12 +58,12 @@ import { enviroStepperStep, findFirstMissingFpnField } from '../../helpers/fpn-c
     currentStep: number = 1;
     readonly stepTitles = [
         '',
+        'Evidence',
         'Site offence',
         'Offender',
         'Validation',
         'Offence',
         'Location',
-        'Evidence',
         'Confirm',
         'Notebook',
     ];
@@ -79,7 +90,8 @@ import { enviroStepperStep, findFirstMissingFpnField } from '../../helpers/fpn-c
         private tracking: TrackingService,
         private printer: ThermalPrinterService,
         private offlineTicket: OfflineTicketService,
-        private queueSync: QueueSyncService
+        private queueSync: QueueSyncService,
+        private aiPrefill: AiPrefillService
 
 
     ) {
@@ -115,6 +127,11 @@ import { enviroStepperStep, findFirstMissingFpnField } from '../../helpers/fpn-c
             this.loading.hideLoading();
             this.presentAlert('Patrol Required', 'Start patrol from the dashboard before using FPN tools.');
             this.router.navigate(['/dashboard']);
+            return;
+        }
+
+        if (this.blockFreshFpn()) {
+            this.loading.hideLoading();
             return;
         }
     
@@ -214,6 +231,14 @@ import { enviroStepperStep, findFirstMissingFpnField } from '../../helpers/fpn-c
         return this.stepTitles[this.currentStep + 1] ?? '';
     }
 
+    get showOffender2(): boolean {
+        return this.currentStep > 6 && canOfferOffender2(this.data.getNotebookGate(), this.data.isOffender2Draft());
+    }
+
+    get isOffender2Draft(): boolean {
+        return this.data.isOffender2Draft();
+    }
+
     extractOffenceGroups(offences: Offence[]): OffenceGroup[] {
         const groups = offences.map(offence => offence.offenceGroup);
         return Array.from(new Set(groups.map(group => group.id)))
@@ -280,7 +305,7 @@ import { enviroStepperStep, findFirstMissingFpnField } from '../../helpers/fpn-c
     }
 
     nextStep() {
-        if (this.currentStep === 5 && this.placeGate) {
+        if (this.currentStep === 6 && this.placeGate) {
             const message = this.placeGate.continueBlocker();
             if (message) {
                 this.presentAlert('Wait!', message);
@@ -319,55 +344,90 @@ import { enviroStepperStep, findFirstMissingFpnField } from '../../helpers/fpn-c
     }
 
     submitForm() {
+        void this.issueFpn(false);
+    }
+
+    issueOffender2() {
+        void this.issueFpn(true);
+    }
+
+    private async issueFpn(thenOffender2: boolean): Promise<void> {
         if (this.isSubmitting) {
             return;
         }
 
-        let checker = this.submitValidator();
-        if (checker) {
-            this.isSubmitting = true;
-            this.loading.showLoading();
-            this.assignOfficerId();
+        this.enviro_post = this.data.getEnviroPost() || this.enviro_post;
 
-            this.fpnSubmission.submit(this.enviro_post)
-                .then(async (result) => {
-                    this.loading.hideLoading();
-                    this.isSubmitting = false;
+        if (thenOffender2 && !canOfferOffender2(this.data.getNotebookGate(), this.data.isOffender2Draft())) {
+            const message = this.data.isOffender2Draft()
+                ? 'This is already the second offender. Complete the notebook entry before another FPN.'
+                : (freshFpnBlockMessage(this.data.getNotebookGate()) || 'Complete the outstanding notebook entry before issuing another FPN.');
+            this.presentAlert('Notebook required', message);
+            return;
+        }
 
-                    if (result.status === 'posted') {
-                        this.fpn = result.response?.data || result.response;
+        if (!this.guardNewIssue() || !this.submitValidator()) {
+            return;
+        }
 
-                        if (this.fpn?.fpn_number) {
-                            Clipboard.write({
-                                string: this.fpn.fpn_number
-                            });
-                        }
+        const source = this.enviro_post;
+        const place = placeFromEnviro(source);
+        const notebookComplete = !findFirstMissingNotebookField(source);
+        const wasOffender2 = this.data.isOffender2Draft();
 
-                        await this.printPostedTicket(this.fpn || result.response);
+        this.isSubmitting = true;
+        this.loading.showLoading();
+        this.assignOfficerId();
 
-                        this.presentAlert('Success', result.message);
-                        this.cancel();
-                        return;
-                    }
+        try {
+            const result = await this.fpnSubmission.submit(source);
+            this.loading.hideLoading();
+            this.isSubmitting = false;
 
-                    if (result.status === 'queued') {
-                        if (!result.message.includes('already uploading')) {
-                            this.offlineTicket.printFor(this.enviro_post).catch(() => undefined);
-                        }
-                        this.queueSync.start();
-                        this.presentAlert('Queued', result.message);
-                        this.cancel();
-                        return;
-                    }
+            if (result.status === 'posted') {
+                this.fpn = result.response?.data || result.response;
 
-                    this.presentAlert(result.status === 'blocked' ? 'Patrol Required' : 'Error', result.message);
-                })
-                .catch((error: any) => {
-                    this.loading.hideLoading();
-                    this.isSubmitting = false;
-                    this.presentAlert('Error', error?.message || 'Unable to submit FPN.');
-                });
+                if (this.fpn?.fpn_number) {
+                    Clipboard.write({
+                        string: this.fpn.fpn_number
+                    });
+                }
 
+                await this.printPostedTicket(this.fpn || result.response);
+                this.data.noteFpnIssued(source, result.response, wasOffender2);
+                this.settleAi(source, result.response, notebookComplete);
+
+                if (thenOffender2) {
+                    this.beginOffender2(place);
+                    return;
+                }
+
+                await this.presentIssueFollowUp(result.message, result.status, source, result.response, place, notebookComplete, wasOffender2);
+                return;
+            }
+
+            if (result.status === 'queued') {
+                if (!result.message.includes('already uploading')) {
+                    this.offlineTicket.printFor(source).catch(() => undefined);
+                }
+                this.queueSync.start();
+                this.data.noteFpnIssued(source, result.response, wasOffender2);
+                this.settleAi(source, result.response, notebookComplete);
+
+                if (thenOffender2) {
+                    this.beginOffender2(place);
+                    return;
+                }
+
+                await this.presentIssueFollowUp(result.message, result.status, source, result.response, place, notebookComplete, wasOffender2);
+                return;
+            }
+
+            this.presentAlert(result.status === 'blocked' ? 'Patrol Required' : 'Error', result.message);
+        } catch (error: any) {
+            this.loading.hideLoading();
+            this.isSubmitting = false;
+            this.presentAlert('Error', error?.message || 'Unable to submit FPN.');
         }
     }
 
@@ -424,12 +484,152 @@ import { enviroStepperStep, findFirstMissingFpnField } from '../../helpers/fpn-c
     }
 
     cancel(destination: string = '/dashboard') {
-        this.currentStep = 1;
+        this.resetDraft();
+        this.router.navigate([destination]);
+    }
 
+    private resetDraft(): void {
+        this.currentStep = 1;
         this.enviro_post = new EnviroPost();
         this.data.setEnviroPost(this.enviro_post);
+        this.data.setOffender2Draft(false);
+    }
 
-        this.router.navigate([destination]);
+    private blockFreshFpn(): boolean {
+        const draft = this.data.getEnviroPost() || this.enviro_post;
+        const continuing = hasInProgressFpnDraft(draft) || this.data.isOffender2Draft();
+        if (continuing || canStartFreshFpn(this.data.getNotebookGate())) {
+            return false;
+        }
+
+        this.presentAlert(
+            'Notebook required',
+            freshFpnBlockMessage(this.data.getNotebookGate()) || 'Complete the outstanding notebook entry before issuing another FPN.'
+        );
+        this.router.navigate(['/dashboard']);
+        return true;
+    }
+
+    private guardNewIssue(): boolean {
+        const allowed = canIssueFpn(this.data.getNotebookGate(), {
+            isOffender2Draft: this.data.isOffender2Draft(),
+            alreadyIssued: this.alreadyIssued(),
+        });
+        if (allowed) {
+            return true;
+        }
+
+        this.presentAlert(
+            'Notebook required',
+            freshFpnBlockMessage(this.data.getNotebookGate()) || 'Complete the outstanding notebook entry before issuing another FPN.'
+        );
+        return false;
+    }
+
+    private alreadyIssued(): boolean {
+        const current = {
+            enviroId: this.enviro_post.enviro_id,
+            fpnNumber: this.enviro_post.fpn_number,
+            localId: this.enviro_post.local_id,
+        };
+        if (this.data.getNotebookGate().outstanding.some((item) => sameIssuedTicket(item, current))) {
+            return true;
+        }
+
+        if (!this.enviro_post.local_id) {
+            return false;
+        }
+
+        return this.data.getEnviroQue().some((item) => item.local_id === this.enviro_post.local_id);
+    }
+
+    private beginOffender2(place: OffenderPlace): void {
+        this.enviro_post = this.data.beginOffender2Draft(place);
+        this.currentStep = 1;
+        this.presentAlert(
+            'Offender 2',
+            'Zone and offence location are copied from the previous FPN. Print this ticket before completing the notebook entries.'
+        );
+    }
+
+    private async presentIssueFollowUp(
+        message: string,
+        status: string,
+        source: EnviroPost,
+        response: any,
+        place: OffenderPlace,
+        notebookComplete: boolean,
+        wasOffender2: boolean,
+    ): Promise<void> {
+        const queued = status === 'queued';
+        const match = issuedIdentity(source, response);
+        const stillOutstanding = this.data.getNotebookGate().outstanding.length > 0;
+        const buttons: Array<{ text: string; handler: () => void }> = [];
+
+        if (!notebookComplete) {
+            buttons.push({
+                text: 'Notebook',
+                handler: () => {
+                    this.resetDraft();
+                    this.openIssuedNotebook(match);
+                },
+            });
+        }
+
+        if (!wasOffender2) {
+            buttons.push({
+                text: 'Offender 2',
+                handler: () => this.beginOffender2(place),
+            });
+        }
+
+        buttons.push({
+            text: notebookComplete && !stillOutstanding ? 'Okay' : 'Later',
+            handler: () => this.cancel(queued ? '/queue' : '/dashboard'),
+        });
+
+        let followUp = message;
+        if (!notebookComplete && wasOffender2) {
+            followUp = `${message} Complete the notebook entries before another FPN.`;
+        } else if (!notebookComplete) {
+            followUp = `${message} You can print now. Complete the notebook entry before the next FPN, or issue Offender 2 for this incident.`;
+        } else if (stillOutstanding) {
+            followUp = `${message} Complete the outstanding notebook entry before another FPN.`;
+        }
+
+        const alert = await this.alertController.create({
+            header: status === 'posted' ? 'Success' : 'Queued',
+            message: followUp,
+            backdropDismiss: false,
+            buttons,
+        });
+        await alert.present();
+    }
+
+    private settleAi(source: EnviroPost, response: any, notebookComplete: boolean): void {
+        const match = issuedIdentity(source, response);
+        this.aiPrefill.linkIssued(source.case_key, match);
+        if (notebookComplete) {
+            this.aiPrefill.forget({ ...match, caseKey: source.case_key });
+        }
+    }
+
+    private openIssuedNotebook(match: { enviroId: number; fpnNumber: string; localId: string }): void {
+        if (match.enviroId > 0) {
+            this.router.navigate(['/notebook', match.enviroId], {
+                queryParams: { fpn_number: match.fpnNumber, local_id: match.localId },
+            });
+            return;
+        }
+
+        if (match.localId) {
+            this.router.navigate(['/notebook', 0], {
+                queryParams: { fpn_number: match.fpnNumber, local_id: match.localId },
+            });
+            return;
+        }
+
+        this.router.navigate(['/dashboard']);
     }
 
     private getCurrentPosition(): any {
@@ -505,6 +705,11 @@ import { enviroStepperStep, findFirstMissingFpnField } from '../../helpers/fpn-c
             return;
         }
 
+        this.enviro_post = this.data.getEnviroPost() || this.enviro_post;
+        if (!this.guardNewIssue()) {
+            return;
+        }
+
         let checker = this.coreFpnValidator();
 
         if (checker) {
@@ -512,17 +717,23 @@ import { enviroStepperStep, findFirstMissingFpnField } from '../../helpers/fpn-c
             this.loading.showLoading();
             let queue = this.data.getEnviroQue();
 
-            if (queue.length < 25) {            
+            if (queue.length < 25) {
+                const source = this.enviro_post;
+                const wasOffender2 = this.data.isOffender2Draft();
+                const notebookComplete = !findFirstMissingNotebookField(source);
                 this.assignOfficerId();
 
-                this.fpnSubmission.queueForLater(this.enviro_post)
+                this.fpnSubmission.queueForLater(source)
                     .then((result) => {
                         this.loading.hideLoading();
                         this.isSubmitting = false;
 
                         if (result.status === 'queued') {
-                            this.offlineTicket.printFor(this.enviro_post).catch(() => undefined);
-                            this.presentAlert('FPN Saved', 'FPN Saved');
+                            this.offlineTicket.printFor(source).catch(() => undefined);
+                            this.data.noteFpnIssued(source, null, wasOffender2);
+                            this.settleAi(source, null, notebookComplete);
+                            const extra = notebookComplete ? '' : ' Complete the notebook entry before the next FPN.';
+                            this.presentAlert('FPN Saved', `FPN Saved.${extra}`);
                             this.cancel('/queue');
                             return;
                         }

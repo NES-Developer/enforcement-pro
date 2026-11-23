@@ -30,6 +30,10 @@
   font-weight: 800;
 }
 
+.ep-wizard-bar__span {
+  grid-column: 1 / -1;
+}
+
 .ep-wizard-bar__hint {
   grid-column: 1 / -1;
   margin: 0;

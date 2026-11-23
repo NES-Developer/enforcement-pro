@@ -17,6 +17,25 @@ import { Site } from '../../models/site';
 import { Build } from '../../models/build';
 import { HairColour } from '../../models/hair_colour';
 import { NotebookEntry } from '../../models/notebook-entry';
+import {
+    emptyNotebookGate,
+    issuedIdentity,
+    mergeServerNotebooks,
+    normaliseNotebookGate,
+    NotebookGate,
+    OffenderPlace,
+    placeFromEnviro,
+    preferPlace,
+    recordIssuedFpn,
+    satisfyNotebook,
+    serverNotebookFromFpn,
+    draftFromPlace,
+    offender2DraftIsActive,
+    placeFromServerFpn,
+    canStartOffender2FromOutstanding,
+    sameIssuedTicket,
+} from '../../helpers/notebook-gate';
+import { findFirstMissingNotebookField } from '../../helpers/fpn-core-validation';
 import { AppLog } from '../../models/app-log';
 import { Login } from '../../models/login';
 import { PatrolSession } from '../../models/patrol-session';
@@ -66,6 +85,8 @@ export class DataService {
     private user: any = {};
 
     private enviro_post: EnviroPost;
+    private notebook_gate: NotebookGate = emptyNotebookGate();
+    private offender2_draft = false;
     private app_log: AppLog;
     private patrol_session: PatrolSession | null = null;
     private login: Login;
@@ -190,6 +211,11 @@ export class DataService {
         this.tracking_queue = await this.loadArrayFromLocalStorage('tracking_queue');
 
         this.enviro_post = await this.loadObjectFromLocalStorage('enviro_post') ?? this.enviro_post;
+        this.notebook_gate = normaliseNotebookGate(await this.loadObjectFromLocalStorage('notebook_gate') ?? this.notebook_gate);
+        const offender2Flag = await this.loadStringFromLocalStorage('offender2_draft');
+        if (offender2Flag === '1' || offender2Flag === '0') {
+            this.offender2_draft = offender2Flag === '1';
+        }
         this.app_log = await this.loadObjectFromLocalStorage('app_log') ?? this.app_log;
         this.removeAppLogZoneId(this.app_log);
         this.patrol_session = await this.loadObjectFromLocalStorage('patrol_session') ?? this.patrol_session;
@@ -404,6 +430,123 @@ export class DataService {
     setEnviroPost(enviro_post: EnviroPost): void {
         this.enviro_post = enviro_post;
         this.saveObjectToLocalStorage('enviro_post', this.enviro_post);
+    }
+
+    getNotebookGate(): NotebookGate {
+        return normaliseNotebookGate(this.notebook_gate);
+    }
+
+    isOffender2Draft(): boolean {
+        return offender2DraftIsActive(this.offender2_draft, this.enviro_post);
+    }
+
+    setOffender2Draft(active: boolean): void {
+        this.offender2_draft = !!active;
+        this.saveStringToLocalStorage('offender2_draft', this.offender2_draft ? '1' : '0');
+    }
+
+    noteFpnIssued(source: EnviroPost, response: any, isOffender2: boolean): void {
+        const match = issuedIdentity(source, response);
+        let gate = this.getNotebookGate();
+
+        if (isOffender2) {
+            gate = {
+                ...gate,
+                outstanding: gate.outstanding.map((item) => ({ ...item, allowsOffender2: false })),
+            };
+            this.setOffender2Draft(false);
+        }
+
+        if (!findFirstMissingNotebookField(source)) {
+            this.setNotebookGate(satisfyNotebook(gate, match));
+            return;
+        }
+
+        const existing = gate.outstanding.find((item) => sameIssuedTicket(item, match));
+        const remaining = gate.outstanding.filter((item) => !sameIssuedTicket(item, match));
+        this.setNotebookGate(recordIssuedFpn(gate, {
+            enviroId: match.enviroId || existing?.enviroId || 0,
+            fpnNumber: match.fpnNumber || existing?.fpnNumber || '',
+            localId: match.localId || existing?.localId || '',
+            allowsOffender2: isOffender2 ? false : (existing ? existing.allowsOffender2 : remaining.length === 0),
+            place: preferPlace(placeFromEnviro(source), existing?.place),
+        }, isOffender2));
+    }
+
+    satisfyOutstandingNotebook(match: { enviroId?: number; fpnNumber?: string; localId?: string }): void {
+        this.setNotebookGate(satisfyNotebook(this.notebook_gate, {
+            enviroId: match.enviroId || 0,
+            fpnNumber: match.fpnNumber || '',
+            localId: match.localId || '',
+        }));
+    }
+
+    syncNotebookGate(fpns: any[]): void {
+        const server = (fpns || []).map((fpn) => serverNotebookFromFpn(fpn));
+        this.setNotebookGate(mergeServerNotebooks(this.notebook_gate, server));
+    }
+
+    beginOffender2Draft(place: OffenderPlace): EnviroPost {
+        const draft = draftFromPlace(place);
+        const officerId = Number(this.user?.id) || 0;
+        if (officerId > 0) {
+            draft.officer_id = officerId;
+        }
+
+        this.setEnviroPost(draft);
+        this.setOffender2Draft(true);
+
+        const zone = this.findZoneById(Number(place.zoneId));
+        if (zone) {
+            this.setSelectedZone(zone);
+        } else if (Number(place.zoneId) > 0) {
+            this.setSelectedZone({
+                id: Number(place.zoneId),
+                name: place.townArea || 'Zone',
+                site_id: place.siteId,
+            });
+        }
+
+        return draft;
+    }
+
+    startSecondOffender(fpn?: any): boolean {
+        if (this.isOffender2Draft()) {
+            return true;
+        }
+
+        const gate = this.getNotebookGate();
+        if (!canStartOffender2FromOutstanding(gate)) {
+            return false;
+        }
+
+        const stored = gate.outstanding[0]?.place;
+        const place = fpn ? preferPlace(stored, placeFromServerFpn(fpn)) : stored;
+        this.beginOffender2Draft(place);
+        return true;
+    }
+
+    saveQueuedNotebook(localId: string, notebook: NotebookEntry, complete = false): boolean {
+        const index = this.enviro_que.findIndex((item) => item.local_id === localId);
+        if (index < 0) {
+            return false;
+        }
+
+        this.enviro_que[index].notebook_entries = notebook;
+        this.saveArrayToLocalStorage('enviro_que', this.enviro_que);
+        if (complete) {
+            this.satisfyOutstandingNotebook({
+                localId,
+                enviroId: this.enviro_que[index].enviro_id,
+                fpnNumber: this.enviro_que[index].fpn_number,
+            });
+        }
+        return true;
+    }
+
+    private setNotebookGate(gate: NotebookGate): void {
+        this.notebook_gate = normaliseNotebookGate(gate);
+        this.saveObjectToLocalStorage('notebook_gate', this.notebook_gate);
     }
 
     setAppLog(app_log: AppLog): void {
@@ -1023,6 +1166,8 @@ export class DataService {
         this.ethnicities = [];
         this.sites = [];
         this.enviro_post = new EnviroPost();
+        this.notebook_gate = emptyNotebookGate();
+        this.offender2_draft = false;
         this.app_log = new AppLog();
         this.patrol_session = null;
         this.login = new Login();
@@ -1077,6 +1222,11 @@ export class DataService {
         this.login = this.readBrowserObject('login') ?? this.login;
         this.user = this.readBrowserObject('user') ?? this.user ?? {};
         this.token = this.readBrowserString('token') || this.token || '';
+        this.notebook_gate = normaliseNotebookGate(this.readBrowserObject('notebook_gate') ?? this.notebook_gate);
+        const offender2Flag = this.readBrowserString('offender2_draft');
+        if (offender2Flag === '1' || offender2Flag === '0') {
+            this.offender2_draft = offender2Flag === '1';
+        }
         this.builds = this.normalizeMachineLookups(this.readBrowserArray('builds') ?? this.builds);
         this.hair_colours = this.normalizeMachineLookups(this.readBrowserArray('hair_colours') ?? this.hair_colours);
         this.ethnicities = this.normalizeMachineLookups(this.readBrowserArray('ethnicities') ?? this.ethnicities);

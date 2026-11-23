@@ -39,7 +39,7 @@ function completeDraft(): EnviroPost {
 }
 
 describe('fpn-core-validation', () => {
-  it('sends a half-finished offender, including BWC and DOB, to stepper step 2', () => {
+  it('sends a half-finished offender, including BWC and DOB, to the offender step', () => {
     const enviro = completeDraft();
     enviro.is_bwc_active = '';
     enviro.date_of_birth = '';
@@ -47,8 +47,8 @@ describe('fpn-core-validation', () => {
     const gap = findFirstMissingFpnField(enviro);
 
     expect(gap?.wizardStep).toBe('offender');
-    expect(gap?.stepperStep).toBe(2);
-    expect(enviroStepperStep(enviro)).toBe(2);
+    expect(gap?.stepperStep).toBe(3);
+    expect(enviroStepperStep(enviro)).toBe(3);
   });
 
   it('gates submit on a missing signature', () => {
@@ -61,6 +61,16 @@ describe('fpn-core-validation', () => {
     expect(gap?.wizardStep).toBe('signature');
     expect(gap?.stepperStep).toBe(7);
     expect(gap?.message).toContain('signature');
+  });
+
+  it('asks for a photo before the rest of the FPN', () => {
+    const enviro = completeDraft();
+    enviro.offence_images = [];
+
+    const gap = findFirstMissingFpnField(enviro);
+
+    expect(gap?.field).toBe('offence_images');
+    expect(gap?.stepperStep).toBe(1);
   });
 
   it('returns no gap when the core FPN fields are complete', () => {
@@ -93,7 +103,7 @@ describe('fpn-core-validation', () => {
 
     expect(gap?.field).toBe('offence_datetime');
     expect(gap?.wizardStep).toBe('place');
-    expect(gap?.stepperStep).toBe(5);
+    expect(gap?.stepperStep).toBe(6);
   });
 
   it('skips zone when the site has no zones', () => {
