@@ -32,6 +32,7 @@ function completeDraft(): EnviroPost {
   enviro.offence_location = 'High Street';
   enviro.town_area = 'Central';
   enviro.poi = 'Tesco';
+  enviro.poi_prefix_id = 2;
   enviro.land_type_id = 1;
   enviro.offence_images = ['data:image/png;base64,abc'];
   enviro.signature = 'data:image/png;base64,sig';
@@ -47,8 +48,8 @@ describe('fpn-core-validation', () => {
     const gap = findFirstMissingFpnField(enviro);
 
     expect(gap?.wizardStep).toBe('offender');
-    expect(gap?.stepperStep).toBe(3);
-    expect(enviroStepperStep(enviro)).toBe(3);
+    expect(gap?.stepperStep).toBe(2);
+    expect(enviroStepperStep(enviro)).toBe(2);
   });
 
   it('gates submit on a missing signature', () => {
@@ -63,14 +64,14 @@ describe('fpn-core-validation', () => {
     expect(gap?.message).toContain('signature');
   });
 
-  it('asks for a photo before the rest of the FPN', () => {
+  it('asks for a photo on the evidence step', () => {
     const enviro = completeDraft();
     enviro.offence_images = [];
 
     const gap = findFirstMissingFpnField(enviro);
 
     expect(gap?.field).toBe('offence_images');
-    expect(gap?.stepperStep).toBe(1);
+    expect(gap?.stepperStep).toBe(6);
   });
 
   it('returns no gap when the core FPN fields are complete', () => {
@@ -93,6 +94,10 @@ describe('fpn-core-validation', () => {
     enviro.town_area = 'Central';
     enviro.poi = '';
     expect(findFirstMissingFpnField(enviro)?.field).toBe('poi');
+
+    enviro.poi = 'Tesco';
+    enviro.poi_prefix_id = 0;
+    expect(findFirstMissingFpnField(enviro)?.field).toBe('poi_prefix_id');
   });
 
   it('sends missing timestamps back to the location step', () => {
@@ -103,7 +108,7 @@ describe('fpn-core-validation', () => {
 
     expect(gap?.field).toBe('offence_datetime');
     expect(gap?.wizardStep).toBe('place');
-    expect(gap?.stepperStep).toBe(6);
+    expect(gap?.stepperStep).toBe(5);
   });
 
   it('skips zone when the site has no zones', () => {
@@ -137,6 +142,33 @@ describe('fpn-core-validation', () => {
 
     expect(findFirstMissingFpnField(enviro)).toBeNull();
     expect(findFirstMissingNotebookField(enviro)?.field).toBe('is_fpn_advised');
+  });
+
+  it('requires numeric height, build, distance, and nearest bin on the notebook', () => {
+    const enviro = completeDraft();
+    const notebook = new NotebookEntry();
+    notebook.is_fpn_advised = 'yes';
+    notebook.is_fpn_handed = 'yes';
+    notebook.height_in_feet = '5';
+    notebook.height_in_inch = '11';
+    notebook.build = '2';
+    notebook.hair = 3;
+    notebook.distance_from_offender = 'close';
+    notebook.nearest_bin = '4';
+    notebook.gender = 'Male';
+    notebook.visibility_id = 1;
+    notebook.weather_id = 1;
+    notebook.ethnicity_id = 1;
+    enviro.notebook_entries = notebook;
+
+    expect(findFirstMissingNotebookField(enviro)?.field).toBe('distance_from_offender');
+
+    notebook.distance_from_offender = '2.5';
+    notebook.nearest_bin = 'bin';
+    expect(findFirstMissingNotebookField(enviro)?.field).toBe('nearest_bin');
+
+    notebook.nearest_bin = '8';
+    expect(findFirstMissingNotebookField(enviro)).toBeNull();
   });
 
   it('detects an in-progress draft', () => {

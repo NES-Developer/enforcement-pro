@@ -28,11 +28,11 @@
             </ion-select>
 
             <div class="ep-field-row">
-                <ion-input label="Height in feet" label-placement="stacked" fill="outline" type="text" maxlength="250" [(ngModel)]="notebook_entries.height_in_feet" (ionChange)="saveEnviroData()"></ion-input>
-                <ion-input label="Height in inch" label-placement="stacked" fill="outline" type="text" maxlength="250" [(ngModel)]="notebook_entries.height_in_inch" (ionChange)="saveEnviroData()"></ion-input>
+                <ion-input label="Height in feet *" label-placement="stacked" fill="outline" type="text" inputmode="decimal" maxlength="6" [ngModel]="notebook_entries.height_in_feet" (ionInput)="onMetres($event, 'height_in_feet')"></ion-input>
+                <ion-input label="Height in inch *" label-placement="stacked" fill="outline" type="text" inputmode="decimal" maxlength="6" [ngModel]="notebook_entries.height_in_inch" (ionInput)="onMetres($event, 'height_in_inch')"></ion-input>
             </div>
 
-            <ion-select interface="action-sheet" label="Build" label-placement="stacked" fill="outline" multiple="false" [(ngModel)]="notebook_entries.build" (ionChange)="saveEnviroData()">
+            <ion-select interface="action-sheet" label="Build *" label-placement="stacked" fill="outline" multiple="false" [(ngModel)]="notebook_entries.build" (ionChange)="saveEnviroData()">
                 <ion-select-option *ngFor="let group of builds" [value]="group.id">
                     {{ group.textOnMachine }}
                 </ion-select-option>
@@ -44,9 +44,11 @@
                 </ion-select-option>
             </ion-select>
 
-            <ion-input label="Distance from offender" label-placement="stacked" fill="outline" type="text" maxlength="250" [(ngModel)]="notebook_entries.distance_from_offender" (ionChange)="saveEnviroData()"></ion-input>
+            <ion-input label="Distance from offender (metres) *" label-placement="stacked" fill="outline" type="text" inputmode="decimal" maxlength="12" [ngModel]="notebook_entries.distance_from_offender" (ionInput)="onMetres($event, 'distance_from_offender')"></ion-input>
+            <p class="ep-field-hint">Numbers only, in metres.</p>
             <ion-input label="Distinguishing features" label-placement="stacked" fill="outline" type="text" maxlength="250" [(ngModel)]="notebook_entries.distinguishing_features" (ionChange)="saveEnviroData()"></ion-input>
-            <ion-input label="Nearest bin" label-placement="stacked" fill="outline" type="text" maxlength="250" [(ngModel)]="notebook_entries.nearest_bin" (ionChange)="saveEnviroData()"></ion-input>
+            <ion-input label="Nearest bin (metres) *" label-placement="stacked" fill="outline" type="text" inputmode="decimal" maxlength="12" [ngModel]="notebook_entries.nearest_bin" (ionInput)="onMetres($event, 'nearest_bin')"></ion-input>
+            <p class="ep-field-hint">Numbers only, in metres.</p>
             <ion-input label="Offender comments" label-placement="stacked" fill="outline" type="text" maxlength="250" [(ngModel)]="notebook_entries.offender_comments" (ionChange)="saveEnviroData()"></ion-input>
             <ion-input label="Police comments" label-placement="stacked" fill="outline" type="text" maxlength="250" [(ngModel)]="notebook_entries.police_comments" (ionChange)="saveEnviroData()"></ion-input>
             <ion-input label="BWC asset" label-placement="stacked" fill="outline" type="text" maxlength="250" [(ngModel)]="notebook_entries.bwv_assest" (ionChange)="saveEnviroData()"></ion-input>

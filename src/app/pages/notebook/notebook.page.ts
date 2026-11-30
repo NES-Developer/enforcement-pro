@@ -25,6 +25,7 @@ import { FpnSubmissionService } from '../../services/fpn-submission.service';
 import { ThermalPrinterService } from '../../services/thermal-printer.service';
 import { OfflineTicketService } from '../../services/offline-ticket.service';
 import { QueueSyncService } from '../../services/queue-sync.service';
+import { findFirstMissingFpnField, findFirstMissingNotebookField, metresValue } from '../../helpers/fpn-core-validation';
 import { AiPrefillService } from '../../services/ai-prefill.service';
 import { Subscription } from 'rxjs';
 
@@ -134,15 +135,27 @@ export class NotebookPage implements OnInit, OnDestroy {
     }
 
     private loadQueuedNotebook(): void {
-        if (!this.localId || Number(this.id) > 0) {
+        const queued = this.queuedFpn();
+        if (!queued) {
             return;
         }
 
-        const queued = this.data.getEnviroQue().find((item) => item.local_id === this.localId);
-        if (queued?.notebook_entries) {
-            this.notebook_entries = queued.notebook_entries;
-            this.fpn_number = this.fpn_number || queued.fpn_number || '';
+        this.enviro_post = queued;
+        this.fpn_number = this.fpn_number || queued.fpn_number || '';
+        if (!(Number(this.id) > 0) && queued.enviro_id > 0) {
+            this.id = queued.enviro_id;
         }
+        if (queued.notebook_entries) {
+            this.notebook_entries = queued.notebook_entries;
+        }
+    }
+
+    private queuedFpn(): EnviroPost | undefined {
+        if (!this.localId) {
+            return undefined;
+        }
+
+        return this.data.getEnviroQue().find((item) => item.local_id === this.localId);
     }
 
     ping() {
@@ -162,8 +175,10 @@ export class NotebookPage implements OnInit, OnDestroy {
 
     loadData() {
         this.app_log = this.data.getAppLog() || new AppLog();
-        this.enviro_post =  this.data.getEnviroPost();
-        this.user = this.data.getUser();                
+        this.user = this.data.getUser();
+        if (!this.localId) {
+            this.enviro_post = this.data.getEnviroPost();
+        }
 
         if (!this.data.checkFPNData()){
             this.getFPNData();
@@ -171,41 +186,25 @@ export class NotebookPage implements OnInit, OnDestroy {
     }
 
     validator(): boolean {
-        if (!this.notebook_entries.is_fpn_advised) {
-            this.presentAlert('Wait!', 'Please provide if FPN is adviced.');
+        const gap = findFirstMissingNotebookField({ notebook_entries: this.notebook_entries } as EnviroPost);
+        if (gap) {
+            this.presentAlert('Wait!', gap.message);
             return false;
         }
-        if (!this.notebook_entries.is_fpn_handed) {
-            this.presentAlert('Wait!', 'Please provide if FPN is handed.');
-            return false;
-        }
-        if (this.notebook_entries.hair == 0) {
-            this.presentAlert('Wait!', 'Please provide hair details.');
-            return false;
-        }
-        if (this.notebook_entries.gender == '') {
-            this.presentAlert('Wait!', 'Please provide offender Gender.');
-            return false;
-        }
-        if (this.notebook_entries.visibility_id <= 0) {
-            this.presentAlert('Wait!', 'Please provide Visibility.');
-            return false;
-        }
-        if (this.notebook_entries.weather_id <= 0) {
-            this.presentAlert('Wait!', 'Please provide Weather.');
-            return false;
-        }
-        if (this.notebook_entries.ethnicity_id <= 0) {
-            this.presentAlert('Wait!', 'Please provide offender Ethnicity.');
-            return false;
-        }
-        
-        console.log(this.enviro_post.notebook_entries);
         return true;
     }
 
+    onMetres(event: any, field: 'distance_from_offender' | 'nearest_bin' | 'height_in_feet' | 'height_in_inch'): void {
+        const next = metresValue(event?.detail?.value);
+        this.notebook_entries[field] = next;
+        if (event?.target && event.target.value !== next) {
+            event.target.value = next;
+        }
+        this.saveEnviroData();
+    }
+
     route(route: string) {
-        if (this.id == 0)
+        if (this.id == 0 && !this.localId)
         {
             this.enviro_post = new EnviroPost();
             this.data.setEnviroPost(this.enviro_post);
@@ -255,21 +254,49 @@ export class NotebookPage implements OnInit, OnDestroy {
         let checker = this.validator();
 
         if (checker) {
+            const queued = this.queuedFpn();
+            const source = queued || this.enviro_post;
+            if (!source) {
+                this.presentAlert('Error', 'That queued FPN could not be found.');
+                return;
+            }
+
+            source.notebook_entries = this.notebook_entries;
+            if (queued) {
+                this.data.saveQueuedNotebook(this.localId, this.notebook_entries, false);
+            }
+            this.enviro_post = source;
+
+            const gap = findFirstMissingFpnField(source, {
+                requireZone: this.data.getZones().length > 0,
+            });
+            if (gap && !(Number(source.enviro_id) > 0)) {
+                this.presentAlert('Wait!', gap.message);
+                return;
+            }
+
+            if (Number(source.enviro_id) > 0 || Number(this.id) > 0) {
+                this.id = source.enviro_id || this.id;
+                this.submitForm();
+                return;
+            }
 
             this.isSubmitting = true;
             this.loading.showLoading();
 
-            this.fpnSubmission.submit(this.enviro_post)
+            this.fpnSubmission.submit(source)
                 .then((result) => {
                     this.loading.hideLoading();
                     this.isSubmitting = false;
 
                     if (result.status === 'posted') {
-                        let fpn = result.response.data;
+                        let fpn = result.response?.data || result.response || {};
 
-                        Clipboard.write({
-                            string: fpn.fpn_number
-                        });
+                        if (fpn?.fpn_number) {
+                            Clipboard.write({
+                                string: fpn.fpn_number
+                            });
+                        }
 
                         if (print == true && fpn.ticket)
                         {
@@ -284,9 +311,8 @@ export class NotebookPage implements OnInit, OnDestroy {
                             localId: this.enviro_post.local_id,
                         });
                         this.forgetAi();
-                        this.enviro_post = new EnviroPost();
-                        this.data.setEnviroPost(this.enviro_post);
-                        this.presentAlert('Success', 'Successfully posted FPN. FPN Number: ' + fpn.fpn_number + '. FPN number has been copied to your clipboard.');
+                        this.clearSubmittedDraft(source);
+                        this.presentAlert('Success', 'Successfully posted FPN. FPN Number: ' + (fpn.fpn_number || source.fpn_number || '') + '. FPN number has been copied to your clipboard.');
 
                         this.route('/dashboard');
                         return;
@@ -369,6 +395,7 @@ export class NotebookPage implements OnInit, OnDestroy {
                     }
                 }, error: (error) => {
 
+                    this.isSubmitting = false;
                     this.loading.hideLoading();
 
                     if (error.status == 500)
@@ -390,6 +417,13 @@ export class NotebookPage implements OnInit, OnDestroy {
                     }   
                 }
             });
+        }
+    }
+
+    private clearSubmittedDraft(source: EnviroPost): void {
+        const current = this.data.getEnviroPost();
+        if (!current?.local_id || current.local_id === source.local_id) {
+            this.data.setEnviroPost(new EnviroPost());
         }
     }
 

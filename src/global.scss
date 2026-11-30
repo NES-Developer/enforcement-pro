@@ -270,6 +270,13 @@ ion-select {
   line-height: 1.35;
 }
 
+.ep-field-hint {
+  margin: -2px 0 12px;
+  color: var(--ep-slate);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .ep-empty {
   text-align: center;
   padding: 28px 16px;

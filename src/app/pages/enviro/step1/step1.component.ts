@@ -10,7 +10,6 @@ import { ZoneDetection } from '../../../models/zone-detection';
 import { AppLog } from 'src/app/models/app-log';
 import { Subscription } from 'rxjs';
 import { EnviroPage } from '../enviro.page';
-import { AiPrefillService } from '../../../services/ai-prefill.service';
 
 @Component({
   selector: 'app-step1',
@@ -42,7 +41,6 @@ export class Step1Component  implements OnInit, OnDestroy {
         private api: ApiService,
         private data:DataService,
         private fpnPage: EnviroPage,
-        private ai: AiPrefillService,
     ) {
         this.app_log = new AppLog();
 
@@ -205,9 +203,6 @@ export class Step1Component  implements OnInit, OnDestroy {
             this.offence = offence;
         }
         this.saveEnviroData();
-        if (offence?.name) {
-            this.ai.reviewLabeledPhotos(this.enviro_post, offence.name);
-        }
     }
 
     private watchZoneSelection(): void {

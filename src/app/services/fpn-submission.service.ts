@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
+import { findFirstMissingNotebookField } from '../helpers/fpn-core-validation';
 import { compressDataUrl, estimateDataUrlBytes } from '../helpers/image-compress';
 import { EnviroPost } from '../models/enviro';
 import { NotebookEntry } from '../models/notebook-entry';
@@ -59,6 +60,7 @@ export class FpnSubmissionService {
 
             if (queueRecord.enviro_id) {
                 this.holdInQueue(queueRecord);
+                await this.postNotebookIfNeeded(queueRecord);
                 return this.uploadHeldImages(queueRecord, images);
             }
 
@@ -114,10 +116,12 @@ export class FpnSubmissionService {
         }
 
         queueRecord.enviro_id = enviroId;
-        this.holdInQueue(queueRecord);
         queueRecord.fpn_number = created.response?.data?.fpn_number
             || created.response?.fpn_number
             || queueRecord.fpn_number;
+        if (!findFirstMissingNotebookField(queueRecord)) {
+            (queueRecord as any).notebook_sent = true;
+        }
         queueRecord.offence_images = [...images];
         this.holdInQueue(queueRecord);
 
@@ -202,6 +206,26 @@ export class FpnSubmissionService {
         }
 
         return false;
+    }
+
+    private async postNotebookIfNeeded(queueRecord: EnviroPost): Promise<void> {
+        if ((queueRecord as any).notebook_sent || findFirstMissingNotebookField(queueRecord)) {
+            return;
+        }
+
+        const notebook = {
+            ...(queueRecord.notebook_entries || new NotebookEntry()),
+            enviro_id: queueRecord.enviro_id,
+        };
+        const response = await firstValueFrom(
+            this.api.postNoteBook(notebook).pipe(timeout(this.postTimeoutMs))
+        );
+        if (response?.success === false) {
+            throw new Error(response.message || 'Notebook entry was not saved.');
+        }
+
+        (queueRecord as any).notebook_sent = true;
+        this.holdInQueue(queueRecord);
     }
 
     private async postFpnPayload(payload: EnviroPost): Promise<FpnSubmissionResult> {
@@ -301,6 +325,10 @@ export class FpnSubmissionService {
         const payload = this.cloneEnviroPost(enviroPost);
         delete (payload as any).case_key;
         delete (payload as any).image_meta;
+        delete (payload as any).notebook_sent;
+        if (!(payload as any).area_id && payload.town_area) {
+            (payload as any).area_id = payload.town_area;
+        }
 
         if (this.isFormOffenceOrder(payload)) {
             const offence = payload.offence_id;

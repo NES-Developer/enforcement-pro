@@ -84,7 +84,7 @@
         <ion-select-option [value]="2">Private</ion-select-option>
       </ion-select>
 
-      <ion-select interface="action-sheet" label="POI prefix" label-placement="stacked" fill="outline" multiple="false" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.poi_prefix_id">
+      <ion-select interface="action-sheet" label="POI prefix *" label-placement="stacked" fill="outline" multiple="false" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.poi_prefix_id">
         <ion-select-option *ngFor="let group of poi_prefix" [value]="group.id">
           {{ group.textOnMachine }}
         </ion-select-option>

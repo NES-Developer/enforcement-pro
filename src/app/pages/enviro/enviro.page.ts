@@ -58,12 +58,12 @@ import {
     currentStep: number = 1;
     readonly stepTitles = [
         '',
-        'Evidence',
         'Site offence',
         'Offender',
         'Validation',
         'Offence',
         'Location',
+        'Evidence',
         'Confirm',
         'Notebook',
     ];
@@ -305,7 +305,7 @@ import {
     }
 
     nextStep() {
-        if (this.currentStep === 6 && this.placeGate) {
+        if (this.currentStep === 5 && this.placeGate) {
             const message = this.placeGate.continueBlocker();
             if (message) {
                 this.presentAlert('Wait!', message);
@@ -333,7 +333,7 @@ import {
                 this.enviro_post.officer_id = this.user.id;
             } else {
                 this.user = this.data.getUser();
-                if (this.user.id > 0) {
+                if (this.user?.id > 0) {
                     this.app_log.user_id = this.user.id.toString();
                     this.enviro_post.officer_id = this.user.id;
                 }

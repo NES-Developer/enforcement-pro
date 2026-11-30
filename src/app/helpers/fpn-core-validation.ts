@@ -27,6 +27,7 @@ export interface FpnValidationOptions {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^(\+44|0)[\d\s-]{9,14}$/;
+const METRES = /^\d+(\.\d+)?$/;
 
 export function findFirstMissingFpnField(
   enviro: EnviroPost | null | undefined,
@@ -35,89 +36,92 @@ export function findFirstMissingFpnField(
   const requireZone = options.requireZone !== false;
   const draft = enviro || ({} as EnviroPost);
 
-  if (!Array.isArray(draft.offence_images) || draft.offence_images.length === 0) {
-    return gap('offence_images', 'Take at least one photo of the offence.', 1, 'images');
-  }
   if (isMissingId(draft.site_id)) {
-    return gap('site_id', 'Please provide your Site. Please navigate on Home Page', 2, 'zone');
+    return gap('site_id', 'Please provide your Site. Please navigate on Home Page', 1, 'zone');
   }
   if (requireZone && isMissingId(draft.zone_id)) {
-    return gap('zone_id', 'Please provide your Zone.', 2, 'zone');
+    return gap('zone_id', 'Please provide your Zone.', 1, 'zone');
   }
   if (isMissingId(draft.offence_type_id)) {
-    return gap('offence_type_id', 'Please provide the Offence Group.', 2, 'offence_group');
+    return gap('offence_type_id', 'Please provide the Offence Group.', 1, 'offence_group');
   }
   if (isMissingId(draft.offence_id)) {
-    return gap('offence_id', 'Please provide the Offence.', 2, 'offence');
+    return gap('offence_id', 'Please provide the Offence.', 1, 'offence');
   }
   if (!hasBwc(draft)) {
-    return gap('is_bwc_active', 'Please provide BWC.', 3, 'offender');
+    return gap('is_bwc_active', 'Please provide BWC.', 2, 'offender');
   }
   if (isBlank(draft.salutation)) {
-    return gap('salutation', 'Please provide offender Salutation.', 3, 'offender');
+    return gap('salutation', 'Please provide offender Salutation.', 2, 'offender');
   }
   if (isBlank(draft.first_name)) {
-    return gap('first_name', 'Please provide offender First Name.', 3, 'offender');
+    return gap('first_name', 'Please provide offender First Name.', 2, 'offender');
   }
   if (isBlank(draft.last_name)) {
-    return gap('last_name', 'Please provide offender Last Name.', 3, 'offender');
+    return gap('last_name', 'Please provide offender Last Name.', 2, 'offender');
   }
   if (isBlank(draft.address)) {
-    return gap('address', 'Please provide offender Address.', 3, 'offender');
+    return gap('address', 'Please provide offender Address.', 2, 'offender');
   }
   if (isBlank(draft.town)) {
-    return gap('town', 'Please provide offender Town.', 3, 'offender');
+    return gap('town', 'Please provide offender Town.', 2, 'offender');
   }
   if (isBlank(draft.county)) {
-    return gap('county', 'Please provide offender Country.', 3, 'offender');
+    return gap('county', 'Please provide offender Country.', 2, 'offender');
   }
   if (isBlank(draft.post_code)) {
-    return gap('post_code', 'Please provide offender Postal Code.', 3, 'offender');
+    return gap('post_code', 'Please provide offender Postal Code.', 2, 'offender');
   }
   if (isBlank(draft.date_of_birth)) {
-    return gap('date_of_birth', 'Please provide offender Date of Birth.', 3, 'offender');
+    return gap('date_of_birth', 'Please provide offender Date of Birth.', 2, 'offender');
   }
   if (!isValidDateOfBirth(draft.date_of_birth)) {
-    return gap('date_of_birth', 'Please provide a valid Date of Birth.', 3, 'offender');
+    return gap('date_of_birth', 'Please provide a valid Date of Birth.', 2, 'offender');
   }
   if (!isBlank(draft.email) && !isValidEmail(draft.email)) {
-    return gap('email', 'Please provide a valid email address, or leave it blank.', 3, 'offender');
+    return gap('email', 'Please provide a valid email address, or leave it blank.', 2, 'offender');
   }
   if (!isBlank(draft.phone) && !isValidPhone(draft.phone)) {
-    return gap('phone', 'Please provide a valid UK mobile number, or leave it blank.', 3, 'offender');
+    return gap('phone', 'Please provide a valid UK mobile number, or leave it blank.', 2, 'offender');
   }
   if (isBlank(draft.proof_of_address)) {
-    return gap('proof_of_address', 'Please provide Proof of Address.', 4, 'proofs');
+    return gap('proof_of_address', 'Please provide Proof of Address.', 3, 'proofs');
   }
   if (isBlank(draft.proof_of_id)) {
-    return gap('proof_of_id', 'Please provide Proof of ID.', 4, 'proofs');
+    return gap('proof_of_id', 'Please provide Proof of ID.', 3, 'proofs');
   }
   if (isMissingId(draft.location_id)) {
-    return gap('location_id', 'Please provide Location.', 5, 'incident');
+    return gap('location_id', 'Please provide Location.', 4, 'incident');
   }
   if (isMissingId(draft.action_id)) {
-    return gap('action_id', 'Please provide Action.', 5, 'incident');
+    return gap('action_id', 'Please provide Action.', 4, 'incident');
   }
   if (isBlank(draft.language)) {
-    return gap('language', 'Please provide Language.', 5, 'incident');
+    return gap('language', 'Please provide Language.', 4, 'incident');
   }
   if (isBlank(draft.offence_location) || isGenericPlaceText(draft.offence_location)) {
-    return gap('offence_location', 'Enter a real offence address. Placeholder text such as "test" is not accepted.', 6, 'place');
+    return gap('offence_location', 'Enter a real offence address. Placeholder text such as "test" is not accepted.', 5, 'place');
   }
   if (isBlank(draft.town_area) || isGenericPlaceText(draft.town_area)) {
-    return gap('town_area', 'Select the town / ward. It is required.', 6, 'place');
+    return gap('town_area', 'Select the town / ward. It is required.', 5, 'place');
   }
   if (isBlank(draft.poi) || isGenericPlaceText(draft.poi)) {
-    return gap('poi', 'Enter a real point of interest, such as the nearest shop, library, or business.', 6, 'place');
+    return gap('poi', 'Enter a real point of interest, such as the nearest shop, library, or business.', 5, 'place');
+  }
+  if (isMissingId(draft.poi_prefix_id)) {
+    return gap('poi_prefix_id', 'Please provide POI Prefix.', 5, 'place');
   }
   if (isMissingId(draft.land_type_id)) {
-    return gap('land_type_id', 'Please provide Land Type.', 6, 'place');
+    return gap('land_type_id', 'Please provide Land Type.', 5, 'place');
   }
   if (isBlank(draft.offence_datetime)) {
-    return gap('offence_datetime', 'Please provide Offence timestamp.', 6, 'place');
+    return gap('offence_datetime', 'Please provide Offence timestamp.', 5, 'place');
   }
   if (isBlank(draft.issue_datetime)) {
-    return gap('issue_datetime', 'Please provide Issue timestamp.', 6, 'place');
+    return gap('issue_datetime', 'Please provide Issue timestamp.', 5, 'place');
+  }
+  if (!Array.isArray(draft.offence_images) || draft.offence_images.length === 0) {
+    return gap('offence_images', 'This FPN still needs offence images.', 6, 'images');
   }
   if (isBlank(draft.signature)) {
     return gap('signature', 'This FPN still needs a signature.', 7, 'signature');
@@ -137,8 +141,29 @@ export function findFirstMissingNotebookField(
   if (isBlank(notebook.is_fpn_handed)) {
     return gap('is_fpn_handed', 'Please provide if FPN is handed.', 8, 'confirm');
   }
+  if (isBlank(notebook.height_in_feet)) {
+    return gap('height_in_feet', 'Please provide Height in Feet.', 8, 'confirm');
+  }
+  if (!isMetresValue(notebook.height_in_feet)) {
+    return gap('height_in_feet', 'Height in Feet must be a number.', 8, 'confirm');
+  }
+  if (isBlank(notebook.height_in_inch)) {
+    return gap('height_in_inch', 'Please provide Height in Inch.', 8, 'confirm');
+  }
+  if (!isMetresValue(notebook.height_in_inch)) {
+    return gap('height_in_inch', 'Height in Inch must be a number.', 8, 'confirm');
+  }
+  if (isMissingId(notebook.build)) {
+    return gap('build', 'Please provide Build.', 8, 'confirm');
+  }
   if (isMissingId(notebook.hair)) {
     return gap('hair', 'Please provide hair details.', 8, 'confirm');
+  }
+  if (!isMetresValue(notebook.distance_from_offender)) {
+    return gap('distance_from_offender', 'Enter the distance from the offender in metres, using numbers only.', 8, 'confirm');
+  }
+  if (!isMetresValue(notebook.nearest_bin)) {
+    return gap('nearest_bin', 'Enter the nearest bin distance in metres, using numbers only.', 8, 'confirm');
   }
   if (isBlank(notebook.gender)) {
     return gap('gender', 'Please provide offender Gender.', 8, 'confirm');
@@ -230,6 +255,16 @@ export function parseDateOfBirth(value: string): { year: string; month: string; 
 export function formatDateOfBirth(year?: string | number, month?: string | number, day?: string | number): string {
   const formatted = `${String(year || '').padStart(4, '0')}/${String(month || '').padStart(2, '0')}/${String(day || '').padStart(2, '0')}`;
   return isValidDateOfBirth(formatted) ? formatted : '';
+}
+
+export function metresValue(value: unknown): string {
+  const cleaned = String(value ?? '').replace(/[^\d.]/g, '');
+  const match = cleaned.match(/^\d*(?:\.\d*)?/);
+  return match ? match[0] : '';
+}
+
+export function isMetresValue(value: unknown): boolean {
+  return METRES.test(String(value ?? '').trim());
 }
 
 export function isValidEmail(value: unknown): boolean {

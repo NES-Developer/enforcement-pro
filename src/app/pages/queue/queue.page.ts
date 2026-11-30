@@ -237,6 +237,8 @@ export class QueuePage implements OnInit {
         return;
       }
 
+      enviro_post = this.canonicalQueueItem(enviro_post);
+
       const gap = findFirstMissingFpnField(enviro_post, {
         requireZone: this.data.getZones().length > 0,
       });
@@ -260,11 +262,13 @@ export class QueuePage implements OnInit {
             this.loading.hideLoading();
 
             if (result.status === 'posted') {
-                let fpn = result.response.data;
+                let fpn = result.response?.data || result.response || {};
 
-                Clipboard.write({
-                    string: fpn.fpn_number
-                });
+                if (fpn?.fpn_number) {
+                    Clipboard.write({
+                        string: fpn.fpn_number
+                    });
+                }
 
                 if (print == true && fpn.ticket)
                 {
@@ -272,7 +276,7 @@ export class QueuePage implements OnInit {
                     this.printImageFromUrl(ticket_image);
                 }
 
-                this.presentAlert('Success', 'Successfully posted FPN. FPN Number: ' + fpn.fpn_number + ' has been copied to your clipboard.');
+                this.presentAlert('Success', 'Successfully posted FPN. FPN Number: ' + (fpn.fpn_number || enviro_post.fpn_number || '') + ' has been copied to your clipboard.');
                 this.data.noteFpnIssued(enviro_post, result.response, false);
                 this.settleAi(enviro_post, result.response);
                 this.data.spliceEnviroQue(enviro_post);
@@ -533,6 +537,14 @@ export class QueuePage implements OnInit {
 
           throw error; // Re-throw error if further handling is required
         }
+    }
+
+    private canonicalQueueItem(enviro_post: EnviroPost): EnviroPost {
+        const live = this.data.getEnviroQue().find((item) =>
+            (enviro_post.local_id && item.local_id === enviro_post.local_id)
+            || (enviro_post.enviro_id > 0 && item.enviro_id === enviro_post.enviro_id)
+        );
+        return live || enviro_post;
     }
 
     private settleAi(enviro_post: EnviroPost, response: any): void {

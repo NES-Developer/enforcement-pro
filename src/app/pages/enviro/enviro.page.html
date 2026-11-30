@@ -20,12 +20,12 @@
   </div>
 
   <ng-container [ngSwitch]="currentStep">
-      <app-step-evidence *ngSwitchCase="1"></app-step-evidence>
-      <app-step1 *ngSwitchCase="2"></app-step1>
-      <app-step2 *ngSwitchCase="3"></app-step2>
-      <app-step3 *ngSwitchCase="4"></app-step3>
-      <app-step4 *ngSwitchCase="5"></app-step4>
-      <app-step5 *ngSwitchCase="6"></app-step5>
+      <app-step1 *ngSwitchCase="1"></app-step1>
+      <app-step2 *ngSwitchCase="2"></app-step2>
+      <app-step3 *ngSwitchCase="3"></app-step3>
+      <app-step4 *ngSwitchCase="4"></app-step4>
+      <app-step5 *ngSwitchCase="5"></app-step5>
+      <app-step-evidence *ngSwitchCase="6"></app-step-evidence>
       <app-step6 *ngSwitchCase="7"></app-step6>
       <app-step7 *ngSwitchCase="8"></app-step7>
   </ng-container>
@@ -50,7 +50,7 @@
     <ion-button expand="block" color="medium" (click)="previousStep()">Back</ion-button>
     <ion-button expand="block" color="light" (click)="saveFPN()">Save</ion-button>
     <ion-button expand="block" color="medium" *ngIf="currentStep === 7" (click)="nextStep()">Add notebook</ion-button>
-    <ion-button expand="block" color="success" (click)="submitForm()">Submit</ion-button>
+    <ion-button expand="block" color="success" class="ep-wizard-bar__span" (click)="submitForm()">Submit</ion-button>
     <ion-button expand="block" color="secondary" class="ep-wizard-bar__span" *ngIf="showOffender2" (click)="issueOffender2()">
       Offender 2
     </ion-button>

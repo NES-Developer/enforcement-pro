@@ -19,6 +19,9 @@ import { DataService } from './enforcementpro/data.service';
 
 const STORAGE_KEY = 'ai_prefill';
 
+/** Photo review is paused in the app. The review method and API call stay in place. */
+const AI_REVIEW_PAUSED = true;
+
 @Injectable({
   providedIn: 'root',
 })
@@ -54,6 +57,9 @@ export class AiPrefillService {
   }
 
   reviewPhoto(enviro: EnviroPost, imageKey: string, label: 'offender' | 'evidence', image: string, offence = ''): void {
+    if (AI_REVIEW_PAUSED) {
+      return;
+    }
     const caseKey = this.ensureCaseKey(enviro);
     const generation = (this.generation.get(imageKey) || 0) + 1;
     this.generation.set(imageKey, generation);
@@ -101,6 +107,9 @@ export class AiPrefillService {
   }
 
   reviewLabeledPhotos(enviro: EnviroPost, offence = ''): void {
+    if (AI_REVIEW_PAUSED) {
+      return;
+    }
     const images = enviro.offence_images || [];
     (enviro.image_meta || []).forEach((meta, index) => {
       if ((meta.label !== 'offender' && meta.label !== 'evidence') || !images[index]) {
@@ -129,7 +138,7 @@ export class AiPrefillService {
   }
 
   applyToEnviro(enviro: EnviroPost | null | undefined): boolean {
-    if (!enviro?.case_key) {
+    if (AI_REVIEW_PAUSED || !enviro?.case_key) {
       return false;
     }
     const changed = applyAiToEnviro(enviro, this.recordsFor({ caseKey: enviro.case_key }));
@@ -140,6 +149,9 @@ export class AiPrefillService {
   }
 
   applyToNotebook(notebook: NotebookEntry, link: AiCaseLink): boolean {
+    if (AI_REVIEW_PAUSED) {
+      return false;
+    }
     return applyAiToNotebook(notebook, this.recordsFor(link));
   }
 
