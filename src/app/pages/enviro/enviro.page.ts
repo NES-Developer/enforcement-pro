@@ -46,7 +46,7 @@ import {
     templateUrl: './enviro.page.html',
     styleUrls: ['./enviro.page.scss'],
   })
-  export class EnviroPage implements OnInit {
+  export class EnviroPage implements OnInit, OnDestroy {
 
     selected_site: any = null;
 
@@ -74,6 +74,8 @@ import {
     isSubmitting: boolean = false;
 
     user: User;
+    private refreshTimer: any = null;
+    private pingTimer: any = null;
 
     constructor(
         private auth: AuthService,
@@ -141,14 +143,25 @@ import {
 
     }
 
+    ngOnDestroy(): void {
+        if (this.refreshTimer) {
+            this.backgroundTasks.clearTimer(this.refreshTimer);
+            this.refreshTimer = null;
+        }
+        if (this.pingTimer) {
+            this.backgroundTasks.clearTimer(this.pingTimer);
+            this.pingTimer = null;
+        }
+    }
+
     init() {
         this.tracking.syncTrackingState().catch(() => undefined);
 
-        this.backgroundTasks.setTimeout(() => {
+        this.refreshTimer = this.backgroundTasks.setTimeout(() => {
             this.refresh();
         }, 5000);
 
-        this.backgroundTasks.setInterval(() => {
+        this.pingTimer = this.backgroundTasks.setInterval(() => {
             this.ping();
         }, 30000); // 30 seconds in milliseconds
     }
@@ -173,7 +186,7 @@ import {
         this.router.navigate([route], { queryParams: { currentStep: this.currentStep } });
     }
 
-    loadData() {
+    loadData(notifyOnError = true) {
         this.selected_site = this.data.getSelectedSite();
         this.enviro_post = this.data.getEnviroPost();
         this.user = this.data.getUser();
@@ -181,17 +194,20 @@ import {
         this.app_log = this.data.getAppLog() || new AppLog();
        
         if (!this.data.checkFPNData()){
-            this.getFPNData();
+            this.getFPNData(notifyOnError);
         } 
     }
 
-    getFPNData(): void {
+    getFPNData(notifyOnError = true): void {
         
         this.api.getFPNData(this.selected_site.id).subscribe({
             next: (data) => {
                 this.data.applyFPNData(data);
             },
             error: (error) => {
+                if (!notifyOnError) {
+                    return;
+                }
 
                 if (error.status == 500)
                 {
@@ -432,7 +448,7 @@ import {
     }
 
     refresh() {
-        this.loadData();
+        this.loadData(false);
     }
 
     async presentAlert(header: string, message: string) {

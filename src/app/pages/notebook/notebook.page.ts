@@ -50,6 +50,8 @@ export class NotebookPage implements OnInit, OnDestroy {
 
     baseUrl: string = 'https://app.enforcementpro.co.uk/';
     private aiSub?: Subscription;
+    private refreshTimer: any = null;
+    private pingTimer: any = null;
 
     get ethnicities(): Ethnicity[] {
         return this.data.getEthnicities() || [];
@@ -132,6 +134,14 @@ export class NotebookPage implements OnInit, OnDestroy {
 
     ngOnDestroy(): void {
         this.aiSub?.unsubscribe();
+        if (this.refreshTimer) {
+            this.backgroundTasks.clearTimer(this.refreshTimer);
+            this.refreshTimer = null;
+        }
+        if (this.pingTimer) {
+            this.backgroundTasks.clearTimer(this.pingTimer);
+            this.pingTimer = null;
+        }
     }
 
     private loadQueuedNotebook(): void {
@@ -164,16 +174,16 @@ export class NotebookPage implements OnInit, OnDestroy {
 
     init()
     {
-        this.backgroundTasks.setInterval(() => {
+        this.refreshTimer = this.backgroundTasks.setInterval(() => {
             this.refresh();
         }, 5000);
 
-        this.backgroundTasks.setInterval(() => {
+        this.pingTimer = this.backgroundTasks.setInterval(() => {
             this.ping();
         }, 30000);
     }
 
-    loadData() {
+    loadData(notifyOnError = true) {
         this.app_log = this.data.getAppLog() || new AppLog();
         this.user = this.data.getUser();
         if (!this.localId) {
@@ -181,7 +191,7 @@ export class NotebookPage implements OnInit, OnDestroy {
         }
 
         if (!this.data.checkFPNData()){
-            this.getFPNData();
+            this.getFPNData(notifyOnError);
         }
     }
 
@@ -475,13 +485,10 @@ export class NotebookPage implements OnInit, OnDestroy {
     }
 
     refresh() {
-        // this.loading.showLoading();
-        this.loadData();
-        // this.loading.hideLoading();
-        // window.location.reload();
+        this.loadData(false);
     }
 
-    getFPNData(): void {
+    getFPNData(notifyOnError = true): void {
         let site: any = this.data.getSelectedSite();
         let site_id: number = site.id;
         this.api.getFPNData(site_id).subscribe({
@@ -489,7 +496,9 @@ export class NotebookPage implements OnInit, OnDestroy {
                 this.data.applyFPNData(data);
             },
             error: (error) => {
-                // this.loadData();
+                if (!notifyOnError) {
+                    return;
+                }
 
                 if (error.status == 500)
                 {

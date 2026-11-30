@@ -3,6 +3,7 @@ import { CapacitorHttp } from '@capacitor/core';
 import { from, Observable } from 'rxjs';
 import { AuthService } from './auth.service';
 import { DataService } from './data.service';
+import { readableHttpError } from './http-error';
 
 export interface AppHttpOptions {
     auth?: boolean;
@@ -46,6 +47,7 @@ export class AppHttpService {
         const timeoutMs = options.timeoutMs ?? 30000;
         const useAuth = options.auth !== false;
         const headers: Record<string, string> = {
+            'Accept': 'application/json',
             'Content-Type': 'application/json',
             ...(options.headers || {})
         };
@@ -120,10 +122,7 @@ export class AppHttpService {
 
     private toHttpLikeError(url: string, status: number, payload: any): Error {
         const statusText = status === 0 ? 'Unknown Error' : 'Error';
-        const serverMessage = payload?.message || payload?.error;
-        const message = typeof serverMessage === 'string' && serverMessage.trim()
-            ? serverMessage
-            : `Http failure response for ${url}: ${status} ${statusText}`;
+        const message = readableHttpError(status, payload, url);
         const error: any = new Error(message);
         error.status = status;
         error.statusText = statusText;

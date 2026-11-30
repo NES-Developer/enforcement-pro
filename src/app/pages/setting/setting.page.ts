@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 
 import { AuthService } from '../../services/enforcementpro/auth.service';
 import { DataService } from '../../services/enforcementpro/data.service';
@@ -28,7 +28,7 @@ import { AppUpdateCheckResult, AppUpdateService } from '../../services/app-updat
     templateUrl: './setting.page.html',
     styleUrls: ['./setting.page.scss'],
 })
-export class SettingPage implements OnInit {
+export class SettingPage implements OnInit, OnDestroy {
 
     api_app_version: string = "";
     api_app_url: string = "";
@@ -56,6 +56,7 @@ export class SettingPage implements OnInit {
 
     app_log: AppLog;
     app_version: string = this.constantsService.APP_VERSION;
+    private pingTimer: any = null;
 
     // app_version: str
 
@@ -89,9 +90,16 @@ export class SettingPage implements OnInit {
         this.init();
 
         this.ping();
-        this.backgroundTasks.setInterval(() => {
+        this.pingTimer = this.backgroundTasks.setInterval(() => {
             this.ping();
         }, 30000); // 30 seconds in milliseconds
+    }
+
+    ngOnDestroy(): void {
+        if (this.pingTimer) {
+            this.backgroundTasks.clearTimer(this.pingTimer);
+            this.pingTimer = null;
+        }
     }
 
     blockBackButton() {

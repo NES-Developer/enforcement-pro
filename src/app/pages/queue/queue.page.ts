@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { EnviroPost } from '../../models/enviro';
 import { DataService } from '../../services/enforcementpro/data.service';
 import { ApiService } from '../../services/enforcementpro/api.service';
@@ -31,7 +31,7 @@ import { AiPrefillService } from '../../services/ai-prefill.service';
   templateUrl: './queue.page.html',
   styleUrls: ['./queue.page.scss'],
 })
-export class QueuePage implements OnInit {
+export class QueuePage implements OnInit, OnDestroy {
 
 
 
@@ -45,6 +45,7 @@ export class QueuePage implements OnInit {
     user: User;
     html_bool: boolean = false;//xx
     html_string: SafeHtml = "";//xx
+    private pingTimer: any = null;
 
     constructor(
         private api: ApiService,
@@ -110,10 +111,17 @@ export class QueuePage implements OnInit {
 
         this.ping();
         this.queueSync.start();
-        this.backgroundTasks.setInterval(() => {
+        this.pingTimer = this.backgroundTasks.setInterval(() => {
             this.ping();
             this.queueSync.flush().catch(() => undefined);
         }, 30000); // 30 seconds in milliseconds
+    }
+
+    ngOnDestroy(): void {
+        if (this.pingTimer) {
+            this.backgroundTasks.clearTimer(this.pingTimer);
+            this.pingTimer = null;
+        }
     }
 
     async exportEnviroQue(enviro_post: any) {
