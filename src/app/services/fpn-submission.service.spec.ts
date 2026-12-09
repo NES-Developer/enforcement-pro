@@ -28,7 +28,8 @@ describe('FpnSubmissionService', () => {
             'persistEnviroQue',
             'findOffenceById',
             'findOffenceGroupId',
-            'consumeStorageWarning'
+            'consumeStorageWarning',
+            'getAppLog'
         ]);
         location = jasmine.createSpyObj('LocationService', ['requireCurrentPosition', 'peekLastKnown', 'tryCurrentPosition']);
         patrol = jasmine.createSpyObj('PatrolService', ['canUseFpnTools']);
@@ -61,6 +62,7 @@ describe('FpnSubmissionService', () => {
         data.findOffenceById.and.returnValue(undefined);
         data.findOffenceGroupId.and.returnValue(undefined);
         data.consumeStorageWarning.and.returnValue(null);
+        data.getAppLog.and.returnValue({ lat: '0', lng: '0' });
         const fix = {
             latitude: '51.4545',
             longitude: '-2.5879',
@@ -193,6 +195,44 @@ describe('FpnSubmissionService', () => {
         expect(queue.length).toBe(1);
         expect(queue[0].enviro_id).toBe(8);
         expect(queue[0].offence_images.length).toBe(3);
+    });
+
+    it('stores the latest ping when an FPN is submitted', async () => {
+        data.getAppLog.and.returnValue({ lat: '51.5834', lng: '-0.0195' });
+        api.postFPN.and.returnValue(of({
+            success: true,
+            data: { id: 3, fpn_number: 'BCC003' }
+        }));
+
+        const post = makePost();
+        post.lat = '52.4857175';
+        post.lng = '-2.1329034';
+
+        await service.submit(post);
+
+        const payload = api.postFPN.calls.mostRecent().args[0] as EnviroPost & { coords_from_ping?: boolean };
+        expect(payload.lat).toBe('51.5834');
+        expect(payload.lng).toBe('-0.0195');
+        expect(payload.coords_from_ping).toBeTrue();
+    });
+
+    it('keeps the ping stored when the FPN was already saved', async () => {
+        data.getAppLog.and.returnValue({ lat: '53.1000', lng: '-1.4000' });
+        api.postFPN.and.returnValue(of({
+            success: true,
+            data: { id: 4, fpn_number: 'BCC004' }
+        }));
+
+        const post = makePost();
+        post.lat = '51.5834';
+        post.lng = '-0.0195';
+        (post as EnviroPost & { coords_from_ping?: boolean }).coords_from_ping = true;
+
+        await service.submit(post);
+
+        const payload = api.postFPN.calls.mostRecent().args[0] as EnviroPost;
+        expect(payload.lat).toBe('51.5834');
+        expect(payload.lng).toBe('-0.0195');
     });
 
     it('posts successfully through the native API client', async () => {

@@ -300,19 +300,35 @@ export class FpnSubmissionService {
             record.officer_id = user.id;
         }
 
-        if (!this.hasMappedLocation(record)) {
-            const lastKnown = this.location.peekLastKnown();
-            record.lat = lastKnown.latitude;
-            record.lng = lastKnown.longitude;
+        if (!(record as any).coords_from_ping) {
+            if (!this.applyPingCoordinates(record) && !this.hasMappedLocation(record)) {
+                const lastKnown = this.location.peekLastKnown();
+                record.lat = lastKnown.latitude;
+                record.lng = lastKnown.longitude;
 
-            const fresh = await this.location.tryCurrentPosition(4000);
-            if (fresh) {
-                record.lat = fresh.latitude;
-                record.lng = fresh.longitude;
+                const fresh = await this.location.tryCurrentPosition(4000);
+                if (fresh) {
+                    record.lat = fresh.latitude;
+                    record.lng = fresh.longitude;
+                }
             }
         }
 
         return record;
+    }
+
+    private applyPingCoordinates(record: EnviroPost): boolean {
+        const ping = this.data.getAppLog();
+        const lat = Number(ping?.lat);
+        const lng = Number(ping?.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+            return false;
+        }
+
+        record.lat = String(ping.lat);
+        record.lng = String(ping.lng);
+        (record as any).coords_from_ping = true;
+        return true;
     }
 
     private hasMappedLocation(record: EnviroPost): boolean {
