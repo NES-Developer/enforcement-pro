@@ -1,4 +1,5 @@
 import { isGenericPlaceText } from './place-text';
+import { ensureWalkOff, isWalkOff } from './walk-off';
 import { EnviroPost } from '../models/enviro';
 import { NotebookEntry } from '../models/notebook-entry';
 
@@ -51,32 +52,42 @@ export function findFirstMissingFpnField(
   if (!hasBwc(draft)) {
     return gap('is_bwc_active', 'Please provide BWC.', 2, 'offender');
   }
-  if (isBlank(draft.salutation)) {
-    return gap('salutation', 'Please provide offender Salutation.', 2, 'offender');
-  }
-  if (isBlank(draft.first_name)) {
-    return gap('first_name', 'Please provide offender First Name.', 2, 'offender');
-  }
-  if (isBlank(draft.last_name)) {
-    return gap('last_name', 'Please provide offender Last Name.', 2, 'offender');
-  }
-  if (isBlank(draft.address)) {
-    return gap('address', 'Please provide offender Address.', 2, 'offender');
-  }
-  if (isBlank(draft.town)) {
-    return gap('town', 'Please provide offender Town.', 2, 'offender');
-  }
-  if (isBlank(draft.county)) {
-    return gap('county', 'Please provide offender Country.', 2, 'offender');
-  }
-  if (isBlank(draft.post_code)) {
-    return gap('post_code', 'Please provide offender Postal Code.', 2, 'offender');
-  }
-  if (isBlank(draft.date_of_birth)) {
-    return gap('date_of_birth', 'Please provide offender Date of Birth.', 2, 'offender');
-  }
-  if (!isValidDateOfBirth(draft.date_of_birth)) {
-    return gap('date_of_birth', 'Please provide a valid Date of Birth.', 2, 'offender');
+  if (isWalkOff(draft)) {
+    const walkOffGap = findFirstMissingWalkOffField(draft);
+    if (walkOffGap) {
+      return walkOffGap;
+    }
+    if (!isBlank(draft.date_of_birth) && !isValidDateOfBirth(draft.date_of_birth)) {
+      return gap('date_of_birth', 'Please provide a valid Date of Birth.', 2, 'offender');
+    }
+  } else {
+    if (isBlank(draft.salutation)) {
+      return gap('salutation', 'Please provide offender Salutation.', 2, 'offender');
+    }
+    if (isBlank(draft.first_name)) {
+      return gap('first_name', 'Please provide offender First Name.', 2, 'offender');
+    }
+    if (isBlank(draft.last_name)) {
+      return gap('last_name', 'Please provide offender Last Name.', 2, 'offender');
+    }
+    if (isBlank(draft.address)) {
+      return gap('address', 'Please provide offender Address.', 2, 'offender');
+    }
+    if (isBlank(draft.town)) {
+      return gap('town', 'Please provide offender Town.', 2, 'offender');
+    }
+    if (isBlank(draft.county)) {
+      return gap('county', 'Please provide offender Country.', 2, 'offender');
+    }
+    if (isBlank(draft.post_code)) {
+      return gap('post_code', 'Please provide offender Postal Code.', 2, 'offender');
+    }
+    if (isBlank(draft.date_of_birth)) {
+      return gap('date_of_birth', 'Please provide offender Date of Birth.', 2, 'offender');
+    }
+    if (!isValidDateOfBirth(draft.date_of_birth)) {
+      return gap('date_of_birth', 'Please provide a valid Date of Birth.', 2, 'offender');
+    }
   }
   if (!isBlank(draft.email) && !isValidEmail(draft.email)) {
     return gap('email', 'Please provide a valid email address, or leave it blank.', 2, 'offender');
@@ -101,6 +112,9 @@ export function findFirstMissingFpnField(
   }
   if (isBlank(draft.offence_location) || isGenericPlaceText(draft.offence_location)) {
     return gap('offence_location', 'Enter a real offence address. Placeholder text such as "test" is not accepted.', 5, 'place');
+  }
+  if (isBlank(draft.offence_postal_code)) {
+    return gap('offence_postal_code', 'Please provide Offence Postal Code.', 5, 'place');
   }
   if (isBlank(draft.town_area) || isGenericPlaceText(draft.town_area)) {
     return gap('town_area', 'Select the town / ward. It is required.', 5, 'place');
@@ -177,6 +191,9 @@ export function findFirstMissingNotebookField(
   if (isMissingId(notebook.ethnicity_id)) {
     return gap('ethnicity_id', 'Please provide offender Ethnicity.', 8, 'confirm');
   }
+  if (enviro && isWalkOff(enviro) && isBlank(ensureWalkOff(enviro).statement_key)) {
+    return gap('statement_key', 'Select a walk off statement.', 8, 'confirm');
+  }
 
   return null;
 }
@@ -204,6 +221,8 @@ export function hasInProgressFpnDraft(enviro: EnviroPost | null | undefined): bo
     enviro.offence_id ||
     enviro.first_name ||
     enviro.last_name ||
+    isWalkOff(enviro) ||
+    enviro.walk_off?.registration_plate ||
     enviro.offence_location ||
     enviro.signature ||
     enviro.offence_images?.length
@@ -273,6 +292,32 @@ export function isValidEmail(value: unknown): boolean {
 
 export function isValidPhone(value: unknown): boolean {
   return PHONE.test(String(value ?? '').replace(/\s+/g, ' ').trim());
+}
+
+function findFirstMissingWalkOffField(draft: EnviroPost): FpnFieldGap | null {
+  const walkOff = ensureWalkOff(draft);
+  if (!['stationary', 'parked', 'moving'].includes(walkOff.vehicle_state)) {
+    return gap('vehicle_state', 'Say whether the vehicle was stationary, parked, or moving.', 2, 'offender');
+  }
+  if (isBlank(walkOff.registration_plate)) {
+    return gap('registration_plate', 'Please provide the vehicle registration.', 2, 'offender');
+  }
+  if (isMissingId(walkOff.car_make_id)) {
+    return gap('car_make_id', 'Please provide the car make.', 2, 'offender');
+  }
+  if (isMissingId(walkOff.car_model_id)) {
+    return gap('car_model_id', 'Please provide the car model.', 2, 'offender');
+  }
+  if (isMissingId(walkOff.car_colour_id)) {
+    return gap('car_colour_id', 'Please provide the car colour.', 2, 'offender');
+  }
+  if (isBlank(walkOff.offence_type_description)) {
+    return gap('offence_type_description', 'Please provide the litter type.', 2, 'offender');
+  }
+  if (isBlank(walkOff.clothing_details)) {
+    return gap('clothing_details', 'Please provide the offender clothing details.', 2, 'offender');
+  }
+  return null;
 }
 
 function gap(field: string, message: string, stepperStep: number, wizardStep: FpnWizardStep): FpnFieldGap {

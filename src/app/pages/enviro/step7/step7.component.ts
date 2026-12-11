@@ -11,6 +11,7 @@ import { Weather } from '../../../models/weather';
 import { Visibility } from '../../../models/visibility';
 import { EnviroPage } from '../enviro.page';
 import { metresValue } from '../../../helpers/fpn-core-validation';
+import { isWalkOff } from '../../../helpers/walk-off';
 
 @Component({
   selector: 'app-step7',
@@ -40,6 +41,10 @@ export class Step7Component  implements OnInit {
 
     get hair_colours(): HairColour[] {
         return this.data.getHairColours() || [];
+    }
+
+    get isWalkOff(): boolean {
+        return isWalkOff(this.enviro_post);
     }
 
     constructor(

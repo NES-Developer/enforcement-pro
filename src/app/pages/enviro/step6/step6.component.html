@@ -38,6 +38,10 @@
         </ion-item>
         <div slot="content">
           <dl>
+            <div class="ep-review-row" *ngIf="isWalkOff">
+              <dt>Walk off</dt>
+              <dd>{{ enviro_post.walk_off?.registration_plate }} · {{ enviro_post.walk_off?.vehicle_state }}</dd>
+            </div>
             <div class="ep-review-row">
               <dt>Full name</dt>
               <dd>{{ enviro_post.first_name }} {{ enviro_post.last_name }}</dd>
@@ -71,6 +75,10 @@
             <div class="ep-review-row">
               <dt>Offence location</dt>
               <dd>{{ enviro_post.offence_location }}</dd>
+            </div>
+            <div class="ep-review-row">
+              <dt>Offence Postal Code</dt>
+              <dd>{{ enviro_post.offence_postal_code }}</dd>
             </div>
             <div class="ep-review-row">
               <dt>Town / ward</dt>

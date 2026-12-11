@@ -25,10 +25,11 @@ export class ApiService {
         }));
     }
 
-    postFPNImage(enviroId: number, image: string): Observable<any> {
+    postFPNImage(enviroId: number, image: string, timestamped = false): Observable<any> {
         return from(this.appHttp.request('POST', `${this.baseUrl}/enviro/images`, {
             enviro_id: enviroId,
-            image
+            image,
+            offence_images_timestamped: timestamped
         }, {
             timeoutMs: 45000
         }));

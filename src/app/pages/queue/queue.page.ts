@@ -23,6 +23,7 @@ import { ThermalPrinterService } from '../../services/thermal-printer.service';
 import { OfflineTicketService } from '../../services/offline-ticket.service';
 import { QueueSyncService } from '../../services/queue-sync.service';
 import { enviroStepperStep, findFirstMissingFpnField, findFirstMissingNotebookField } from '../../helpers/fpn-core-validation';
+import { personLabel } from '../../helpers/walk-off';
 import { issuedIdentity } from '../../helpers/notebook-gate';
 import { AiPrefillService } from '../../services/ai-prefill.service';
 
@@ -590,6 +591,10 @@ export class QueuePage implements OnInit, OnDestroy {
                 }),
             },
         });
+    }
+
+    queueName(enviro_post: EnviroPost): string {
+        return personLabel(enviro_post);
     }
 
     queueStatus(enviro_post: EnviroPost): string {

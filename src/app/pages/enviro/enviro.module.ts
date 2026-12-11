@@ -16,6 +16,7 @@ import { FormsModule } from '@angular/forms';
 // import { FPNPage } from '../../fpn.page';
 import { NavBarModule } from '../../components/nav-bar/nav-bar.module';
 import { EvidenceCaptureModule } from '../../components/evidence-capture/evidence-capture.module';
+import { WalkOffFieldsModule } from '../../components/walk-off-fields/walk-off-fields.module';
 import { Step1Component } from '../enviro/step1/step1.component';
 import { Step2Component } from '../enviro/step2/step2.component';
 import { Step3Component } from '../enviro/step3/step3.component';
@@ -33,7 +34,8 @@ import { StepEvidenceComponent } from '../enviro/step-evidence/step-evidence.com
     IonicModule,
     EnviroPageRoutingModule,
     NavBarModule,
-    EvidenceCaptureModule
+    EvidenceCaptureModule,
+    WalkOffFieldsModule
   ],
   declarations: [
     EnviroPage,

@@ -207,7 +207,7 @@ export class Step5Component implements OnInit, AfterViewInit, OnDestroy {
             }
 
             this.applyCoordinates(result.lat, result.lng);
-            this.setVerifiedAddress(result.formattedAddress || suggestion.description);
+            this.setVerifiedAddress(result.formattedAddress || suggestion.description, result.postalCode);
             this.clearPoorNetwork();
             await this.centerMap(result.lat, result.lng);
         } catch (error) {
@@ -247,11 +247,11 @@ export class Step5Component implements OnInit, AfterViewInit, OnDestroy {
             }
 
             this.applyCoordinates(result.lat, result.lng);
-            this.setVerifiedAddress(result.formattedAddress || query);
+            this.setVerifiedAddress(result.formattedAddress || query, result.postalCode);
             this.clearPoorNetwork();
             await this.centerMap(result.lat, result.lng);
         } catch (error) {
-            this.handleLookupFailure(error, 'There is no network to check this address. Type the offence location, town / ward, and point of interest yourself.');
+            this.handleLookupFailure(error, 'There is no network to check this address. Type the offence location, offence postal code, town / ward, and point of interest yourself.');
         } finally {
             this.searching = false;
             this.finishResolving();
@@ -296,6 +296,7 @@ export class Step5Component implements OnInit, AfterViewInit, OnDestroy {
 
         this.suppressLocationInput = true;
         this.enviro_post.offence_location = '';
+        this.enviro_post.offence_postal_code = '';
         this.suggestions = [];
         this.addressVerified = false;
         this.verifiedAddress = '';
@@ -351,6 +352,7 @@ export class Step5Component implements OnInit, AfterViewInit, OnDestroy {
     }
 
     continueBlocker(): string {
+        this.saveEnviroData();
         if (!this.locationLocked) {
             return 'Confirm the offence location before continuing.';
         }
@@ -359,6 +361,9 @@ export class Step5Component implements OnInit, AfterViewInit, OnDestroy {
         }
         if (!this.poorNetwork && !this.addressVerified) {
             return 'Search the offence location so it is a valid address, or set it to your current location.';
+        }
+        if (this.isBlank(this.enviro_post.offence_postal_code)) {
+            return 'Please provide Offence Postal Code.';
         }
         if (this.isBlank(this.enviro_post.town_area) || isGenericPlaceText(this.enviro_post.town_area)) {
             return 'Select the town / ward. It is required.';
@@ -465,14 +470,14 @@ export class Step5Component implements OnInit, AfterViewInit, OnDestroy {
             }
 
             this.applyCoordinates(result.lat, result.lng);
-            this.setVerifiedAddress(result.formattedAddress || query);
+            this.setVerifiedAddress(result.formattedAddress || query, result.postalCode);
             this.clearPoorNetwork();
             await this.centerMap(result.lat, result.lng);
             return true;
         } catch (error) {
             if (error instanceof PlaceLookupError) {
                 this.markPoorNetwork();
-                await this.showNotice('Poor network', 'There is no network to check this address. You can still confirm it and fill in the town and point of interest yourself.');
+                await this.showNotice('Poor network', 'There is no network to check this address. You can still confirm it and fill in the offence postal code, town, and point of interest yourself.');
                 return true;
             }
             return false;
@@ -497,14 +502,14 @@ export class Step5Component implements OnInit, AfterViewInit, OnDestroy {
                 return false;
             }
 
-            this.setVerifiedAddress(result.formattedAddress);
+            this.setVerifiedAddress(result.formattedAddress, result.postalCode);
             this.clearPoorNetwork();
             return true;
         } catch (error) {
             if (error instanceof PlaceLookupError) {
                 this.markPoorNetwork();
                 if (!silent) {
-                    await this.showNotice('Poor network', 'The address could not be loaded. Type the offence location, town / ward, and point of interest. They still need to be real details.');
+                    await this.showNotice('Poor network', 'The address could not be loaded. Type the offence location, offence postal code, town / ward, and point of interest. They still need to be real details.');
                 }
             }
             return false;
@@ -582,11 +587,12 @@ export class Step5Component implements OnInit, AfterViewInit, OnDestroy {
         return this.zones.some((zone) => zone.name.trim().toLowerCase() === current);
     }
 
-    private setVerifiedAddress(address: string): void {
+    private setVerifiedAddress(address: string, postalCode = ''): void {
         this.suppressLocationInput = true;
         this.verifiedAddress = address.trim();
         this.addressVerified = true;
         this.enviro_post.offence_location = this.verifiedAddress;
+        this.enviro_post.offence_postal_code = String(postalCode || '').trim().toUpperCase();
         this.suggestions = [];
         this.saveEnviroData();
         setTimeout(() => {

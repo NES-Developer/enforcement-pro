@@ -1,0 +1,33 @@
+<section class="ep-section">
+  <div class="ep-section__head">
+    <p class="ep-kicker">Vehicle</p>
+    <h3>Walk off</h3>
+  </div>
+
+  <p class="ep-note" *ngIf="makes.length === 0">Vehicle lists are not on this device yet. Open the home page and refresh FPN data, then come back.</p>
+
+  <ion-select interface="action-sheet" label="Was the vehicle *" label-placement="stacked" fill="outline" [(ngModel)]="walkOff.vehicle_state" (ionChange)="save()">
+    <ion-select-option *ngFor="let state of vehicleStates" [value]="state.value">{{ state.label }}</ion-select-option>
+  </ion-select>
+
+  <ion-input label="Registration plate *" label-placement="stacked" fill="outline" type="text" maxlength="16" style="text-transform:uppercase" [(ngModel)]="walkOff.registration_plate" (ionChange)="save()"></ion-input>
+
+  <ion-select interface="action-sheet" label="Car make *" label-placement="stacked" fill="outline" [(ngModel)]="walkOff.car_make_id" (ionChange)="onMakeChange()">
+    <ion-select-option *ngFor="let make of makes" [value]="make.id">{{ make.name }}</ion-select-option>
+  </ion-select>
+
+  <ion-select interface="action-sheet" label="Car model *" label-placement="stacked" fill="outline" [(ngModel)]="walkOff.car_model_id" (ionChange)="save()">
+    <ion-select-option *ngFor="let model of models" [value]="model.id">{{ model.name }}</ion-select-option>
+  </ion-select>
+
+  <ion-select interface="action-sheet" label="Car colour *" label-placement="stacked" fill="outline" [(ngModel)]="walkOff.car_colour_id" (ionChange)="save()">
+    <ion-select-option *ngFor="let colour of colours" [value]="colour.id">{{ colour.name }} ({{ colour.code }})</ion-select-option>
+  </ion-select>
+
+  <ion-input label="Litter type *" label-placement="stacked" fill="outline" type="text" maxlength="500" [(ngModel)]="walkOff.offence_type_description" (ionChange)="save()"></ion-input>
+  <ion-textarea label="Offender clothing details *" label-placement="stacked" fill="outline" auto-grow="true" [(ngModel)]="walkOff.clothing_details" (ionChange)="save()"></ion-textarea>
+
+  <ion-select *ngIf="showStatement" interface="action-sheet" label="Select a statement *" label-placement="stacked" fill="outline" [(ngModel)]="walkOff.statement_key" (ionChange)="onStatementChange()">
+    <ion-select-option *ngFor="let statement of statements" [value]="statement.key">{{ statement.text }}</ion-select-option>
+  </ion-select>
+</section>

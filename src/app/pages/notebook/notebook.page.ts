@@ -26,6 +26,7 @@ import { ThermalPrinterService } from '../../services/thermal-printer.service';
 import { OfflineTicketService } from '../../services/offline-ticket.service';
 import { QueueSyncService } from '../../services/queue-sync.service';
 import { findFirstMissingFpnField, findFirstMissingNotebookField, metresValue } from '../../helpers/fpn-core-validation';
+import { isWalkOff, personLabel as walkOffPersonLabel } from '../../helpers/walk-off';
 import { AiPrefillService } from '../../services/ai-prefill.service';
 import { Subscription } from 'rxjs';
 
@@ -71,6 +72,14 @@ export class NotebookPage implements OnInit, OnDestroy {
 
     get hair_colours(): HairColour[] {
         return this.data.getHairColours() || [];
+    }
+
+    get isWalkOff(): boolean {
+        return isWalkOff(this.enviro_post);
+    }
+
+    get personLabel(): string {
+        return walkOffPersonLabel(this.enviro_post);
     }
 
     constructor(

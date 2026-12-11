@@ -62,7 +62,7 @@ describe('FpnSubmissionService', () => {
         data.findOffenceById.and.returnValue(undefined);
         data.findOffenceGroupId.and.returnValue(undefined);
         data.consumeStorageWarning.and.returnValue(null);
-        data.getAppLog.and.returnValue({ lat: '0', lng: '0' });
+        data.getAppLog.and.returnValue({ lat: '0', lng: '0' } as any);
         const fix = {
             latitude: '51.4545',
             longitude: '-2.5879',
@@ -198,7 +198,7 @@ describe('FpnSubmissionService', () => {
     });
 
     it('stores the latest ping when an FPN is submitted', async () => {
-        data.getAppLog.and.returnValue({ lat: '51.5834', lng: '-0.0195' });
+        data.getAppLog.and.returnValue({ lat: '51.5834', lng: '-0.0195' } as any);
         api.postFPN.and.returnValue(of({
             success: true,
             data: { id: 3, fpn_number: 'BCC003' }
@@ -217,7 +217,7 @@ describe('FpnSubmissionService', () => {
     });
 
     it('keeps the ping stored when the FPN was already saved', async () => {
-        data.getAppLog.and.returnValue({ lat: '53.1000', lng: '-1.4000' });
+        data.getAppLog.and.returnValue({ lat: '53.1000', lng: '-1.4000' } as any);
         api.postFPN.and.returnValue(of({
             success: true,
             data: { id: 4, fpn_number: 'BCC004' }

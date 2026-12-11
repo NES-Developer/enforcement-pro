@@ -6,6 +6,7 @@ export interface OffenderPlace {
   zoneId: number;
   locationId: number;
   offenceLocation: string;
+  offencePostalCode: string;
   townArea: string;
   poi: string;
   poiPrefixId: number;
@@ -57,6 +58,7 @@ export function emptyOffenderPlace(): OffenderPlace {
     zoneId: 0,
     locationId: 0,
     offenceLocation: '',
+    offencePostalCode: '',
     townArea: '',
     poi: '',
     poiPrefixId: 0,
@@ -123,6 +125,7 @@ export function placeFromEnviro(enviro: EnviroPost | null | undefined): Offender
     zoneId: Number(enviro?.zone_id) || 0,
     locationId: Number(enviro?.location_id) || 0,
     offenceLocation: String(enviro?.offence_location || ''),
+    offencePostalCode: String(enviro?.offence_postal_code || ''),
     townArea: String(enviro?.town_area || ''),
     poi: String(enviro?.poi || ''),
     poiPrefixId: Number(enviro?.poi_prefix_id) || 0,
@@ -138,6 +141,7 @@ export function placeFromServerFpn(fpn: any): OffenderPlace {
     zoneId: Number(fpn?.zone_id || fpn?.zone?.id) || 0,
     locationId: Number(fpn?.location_id) || 0,
     offenceLocation: String(fpn?.offence_location || ''),
+    offencePostalCode: String(fpn?.offence_postal_code || ''),
     townArea: String(fpn?.town_area || ''),
     poi: String(fpn?.poi || ''),
     poiPrefixId: Number(fpn?.poi_prefix_id) || 0,
@@ -156,6 +160,7 @@ export function preferPlace(primary: OffenderPlace | null | undefined, fallback:
     zoneId: positive(first.zoneId) || positive(second.zoneId),
     locationId: positive(first.locationId) || positive(second.locationId),
     offenceLocation: text(first.offenceLocation) || text(second.offenceLocation),
+    offencePostalCode: text(first.offencePostalCode) || text(second.offencePostalCode),
     townArea: text(first.townArea) || text(second.townArea),
     poi: text(first.poi) || text(second.poi),
     poiPrefixId: positive(first.poiPrefixId) || positive(second.poiPrefixId),
@@ -172,6 +177,7 @@ export function draftFromPlace(place: OffenderPlace | null | undefined): EnviroP
   draft.zone_id = positive(source.zoneId);
   draft.location_id = positive(source.locationId);
   draft.offence_location = text(source.offenceLocation);
+  draft.offence_postal_code = text(source.offencePostalCode);
   draft.town_area = text(source.townArea);
   draft.poi = text(source.poi);
   draft.poi_prefix_id = positive(source.poiPrefixId);

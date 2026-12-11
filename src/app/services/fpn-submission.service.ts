@@ -140,7 +140,11 @@ export class FpnSubmissionService {
         for (let index = 0; index < pending.length; index += concurrency) {
             const batch = pending.slice(index, index + concurrency);
             const results = await Promise.all(
-                batch.map(image => this.uploadImageWithCompression(queueRecord.enviro_id, image))
+                batch.map(image => this.uploadImageWithCompression(
+                    queueRecord.enviro_id,
+                    image,
+                    !!queueRecord.offence_images_timestamped
+                ))
             );
 
             results.forEach((uploaded, batchIndex) => {
@@ -180,7 +184,7 @@ export class FpnSubmissionService {
         };
     }
 
-    private async uploadImageWithCompression(enviroId: number, image: string): Promise<boolean> {
+    private async uploadImageWithCompression(enviroId: number, image: string, timestamped = false): Promise<boolean> {
         let current = image;
 
         for (let attempt = 0; attempt < this.imageCompressBudgets.length; attempt++) {
@@ -194,7 +198,7 @@ export class FpnSubmissionService {
 
             try {
                 const response = await firstValueFrom(
-                    this.api.postFPNImage(enviroId, current).pipe(timeout(this.imageTimeoutMs))
+                    this.api.postFPNImage(enviroId, current, timestamped).pipe(timeout(this.imageTimeoutMs))
                 );
 
                 if (response?.success !== false) {
@@ -339,6 +343,14 @@ export class FpnSubmissionService {
 
     private prepareServerPayload(enviroPost: EnviroPost): EnviroPost {
         const payload = this.cloneEnviroPost(enviroPost);
+        if (String(payload.subject_type || '').toLowerCase() === 'walkoff') {
+            payload.subject_type = 'walkoff';
+            (payload as any).is_walk_off = true;
+        } else {
+            payload.subject_type = 'offender';
+            (payload as any).is_walk_off = false;
+            delete (payload as any).walk_off;
+        }
         delete (payload as any).case_key;
         delete (payload as any).image_meta;
         delete (payload as any).notebook_sent;
@@ -414,6 +426,7 @@ export class FpnSubmissionService {
             town: 100,
             county: 100,
             post_code: 20,
+            offence_postal_code: 20,
             date_of_birth: 20,
             phone: 50,
             email: 150,

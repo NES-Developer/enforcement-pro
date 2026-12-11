@@ -77,8 +77,10 @@ export class EvidenceCaptureComponent implements OnInit, AfterViewInit, OnDestro
 
     context.clearRect(0, 0, this.width, this.height);
     context.drawImage(videoEl, 0, 0, this.width, this.height);
+    this.drawTimestamp(context, this.width, this.height);
     const capturedImage = canvasEl.toDataURL('image/jpeg', 0.72);
     this.enviro_post.offence_images.push(capturedImage);
+    this.enviro_post.offence_images_timestamped = true;
     this.saveEnviroData();
     await this.compressLastImage();
   }
@@ -119,6 +121,25 @@ export class EvidenceCaptureComponent implements OnInit, AfterViewInit, OnDestro
     if (this.video?.nativeElement) {
       this.video.nativeElement.srcObject = null;
     }
+  }
+
+  private drawTimestamp(context: CanvasRenderingContext2D, width: number, height: number): void {
+    const stamp = new Date();
+    const label = [
+      String(stamp.getDate()).padStart(2, '0'),
+      String(stamp.getMonth() + 1).padStart(2, '0'),
+      stamp.getFullYear(),
+    ].join('/') + ' ' + [
+      String(stamp.getHours()).padStart(2, '0'),
+      String(stamp.getMinutes()).padStart(2, '0'),
+      String(stamp.getSeconds()).padStart(2, '0'),
+    ].join(':');
+    const bar = Math.max(28, Math.round(height * 0.07));
+    context.fillStyle = 'rgba(0, 0, 0, 0.62)';
+    context.fillRect(0, height - bar, width, bar);
+    context.fillStyle = '#ffffff';
+    context.font = `600 ${Math.max(14, Math.round(height * 0.035))}px sans-serif`;
+    context.fillText(label, 12, height - Math.round(bar * 0.32));
   }
 
   private async compressLastImage(): Promise<void> {

@@ -19,6 +19,7 @@ import { ValidatePersonService } from 'src/app/services/validate-person.service'
 import { AlertController, IonInput } from '@ionic/angular';
 import { EnviroPage } from '../enviro.page';
 import { formatDateOfBirth, isValidDateOfBirth, parseDateOfBirth } from '../../../helpers/fpn-core-validation';
+import { ensureWalkOff, isWalkOff } from '../../../helpers/walk-off';
 
 @Component({
     selector: 'app-step2',
@@ -254,6 +255,19 @@ export class Step2Component implements OnInit {
     
         await alert.present();
       }
+    get isWalkOff(): boolean {
+        return isWalkOff(this.enviro_post);
+    }
+
+    setWalkOff(enabled: boolean): void {
+        this.enviro_post.subject_type = enabled ? 'walkoff' : 'offender';
+        ensureWalkOff(this.enviro_post);
+        if (enabled && this.data.getCarMakes().length === 0) {
+            this.fpnPage.getFPNData();
+        }
+        this.saveEnviroData();
+    }
+
     loadData() {
         this.offence_how = this.data.getOffenceHow();
         this.offence_location_suffix = this.data.getOffenceLocationSuffix();

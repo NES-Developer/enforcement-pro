@@ -8,6 +8,7 @@ import { NotebookPageRoutingModule } from './notebook-routing.module';
 
 import { NotebookPage } from './notebook.page';
 import { NavBarModule } from '../../components/nav-bar/nav-bar.module';
+import { WalkOffFieldsModule } from '../../components/walk-off-fields/walk-off-fields.module';
 
 @NgModule({
   imports: [
@@ -15,6 +16,7 @@ import { NavBarModule } from '../../components/nav-bar/nav-bar.module';
     FormsModule,
     IonicModule,
     NavBarModule,
+    WalkOffFieldsModule,
     NotebookPageRoutingModule
   ],
   declarations: [NotebookPage]

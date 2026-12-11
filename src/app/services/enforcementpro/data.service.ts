@@ -16,6 +16,8 @@ import { Zone } from '../../models/zone';
 import { Site } from '../../models/site';
 import { Build } from '../../models/build';
 import { HairColour } from '../../models/hair_colour';
+import { CarColourOption, CarMakeOption, CarModelOption } from '../../models/walk-off';
+import { ensureWalkOff } from '../../helpers/walk-off';
 import { NotebookEntry } from '../../models/notebook-entry';
 import {
     emptyNotebookGate,
@@ -111,6 +113,9 @@ export class DataService {
     private salutations: Salutation[] = [];
     private builds: Build[] = [];
     private hair_colours: HairColour[] = [];
+    private car_makes: CarMakeOption[] = [];
+    private car_models: CarModelOption[] = [];
+    private car_colours: CarColourOption[] = [];
     // private notebook: NotebookEntry[] = [];
 
     private ethnicities: any[] = [];
@@ -195,7 +200,10 @@ export class DataService {
         this.zones = await this.loadArrayFromLocalStorage('zones');
         this.salutations = await this.loadArrayFromLocalStorage('salutations');
         this.builds = await this.loadArrayFromLocalStorage('builds');
-        this.hair_colours = await this.loadArrayFromLocalStorage('hair_colours');        
+        this.hair_colours = await this.loadArrayFromLocalStorage('hair_colours');
+        this.car_makes = await this.loadArrayFromLocalStorage('car_makes');
+        this.car_models = await this.loadArrayFromLocalStorage('car_models');
+        this.car_colours = await this.loadArrayFromLocalStorage('car_colours');        
         this.enviro_que = await this.loadArrayFromLocalStorage('enviro_que');
         this.site_offences = await this.loadArrayFromLocalStorage('site_offences');
         this.offence_how = await this.loadArrayFromLocalStorage('offence_how');
@@ -654,6 +662,16 @@ export class DataService {
         this.setWeather(this.firstLookupArray(payload.weathers, payload.weather));
         this.setVisibility(this.firstLookupArray(payload.visibility, payload.visibilities));
         this.setPOIPrefix(payload.poi_prefix);
+        if (Array.isArray(payload.car_makes)) {
+            this.setCarMakes(payload.car_makes);
+        }
+        if (Array.isArray(payload.car_models)) {
+            this.setCarModels(payload.car_models);
+        }
+        const colours = this.firstLookupArray(payload.car_colours, payload.car_colors);
+        if (colours.length > 0 || Array.isArray(payload.car_colours) || Array.isArray(payload.car_colors)) {
+            this.setCarColours(colours);
+        }
 
         const siteOffences = this.asLookupArray(payload.site_offences);
         this.setSiteOffences(siteOffences);
@@ -671,6 +689,21 @@ export class DataService {
     setBuilds(builds: Build[]): void {
         this.builds = this.normalizeMachineLookups(builds);
         this.saveArrayToLocalStorage('builds', this.builds);
+    }
+
+    setCarMakes(car_makes: CarMakeOption[]): void {
+        this.car_makes = car_makes || [];
+        this.saveArrayToLocalStorage('car_makes', this.car_makes);
+    }
+
+    setCarModels(car_models: CarModelOption[]): void {
+        this.car_models = car_models || [];
+        this.saveArrayToLocalStorage('car_models', this.car_models);
+    }
+
+    setCarColours(car_colours: CarColourOption[]): void {
+        this.car_colours = car_colours || [];
+        this.saveArrayToLocalStorage('car_colours', this.car_colours);
     }
 
     setHairColors(hair_colours: HairColour[]): void {
@@ -939,6 +972,18 @@ export class DataService {
         return this.hair_colours;
     }
 
+    getCarMakes(): CarMakeOption[] {
+        return this.car_makes;
+    }
+
+    getCarModels(): CarModelOption[] {
+        return this.car_models;
+    }
+
+    getCarColours(): CarColourOption[] {
+        return this.car_colours;
+    }
+
     getEnviroPost(): EnviroPost {
         if (!this.enviro_post) {
             this.enviro_post = new EnviroPost();
@@ -949,6 +994,10 @@ export class DataService {
         if (!Array.isArray(this.enviro_post.offence_images)) {
             this.enviro_post.offence_images = [];
         }
+        if (this.enviro_post.subject_type !== 'walkoff') {
+            this.enviro_post.subject_type = 'offender';
+        }
+        ensureWalkOff(this.enviro_post);
         return this.enviro_post;
     }
 
@@ -1229,6 +1278,9 @@ export class DataService {
         }
         this.builds = this.normalizeMachineLookups(this.readBrowserArray('builds') ?? this.builds);
         this.hair_colours = this.normalizeMachineLookups(this.readBrowserArray('hair_colours') ?? this.hair_colours);
+        this.car_makes = this.readBrowserArray('car_makes') ?? this.car_makes;
+        this.car_models = this.readBrowserArray('car_models') ?? this.car_models;
+        this.car_colours = this.readBrowserArray('car_colours') ?? this.car_colours;
         this.ethnicities = this.normalizeMachineLookups(this.readBrowserArray('ethnicities') ?? this.ethnicities);
         this.weather = this.normalizeMachineLookups(this.readBrowserArray('weather') ?? this.weather);
         this.visibility = this.normalizeVisibilityLookups(this.readBrowserArray('visibility') ?? this.visibility);

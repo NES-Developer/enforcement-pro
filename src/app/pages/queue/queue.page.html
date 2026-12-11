@@ -19,7 +19,7 @@
         <article class="ep-ticket" *ngFor="let enviro_post of enviro_que_addition">
             <div class="ep-ticket__top">
                 <div>
-                    <h3 class="ep-ticket__title">{{ enviro_post.first_name }} {{ enviro_post.last_name }}</h3>
+                    <h3 class="ep-ticket__title">{{ queueName(enviro_post) }}</h3>
                     <p class="ep-ticket__meta">{{ queueStatus(enviro_post) }}</p>
                 </div>
                 <ion-button fill="clear" size="small" (click)="editFPN(enviro_post)">

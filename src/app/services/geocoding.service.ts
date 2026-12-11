@@ -11,7 +11,28 @@ export interface GeocodeResult {
   lat: number;
   lng: number;
   formattedAddress: string;
+  postalCode: string;
   placeId?: string;
+}
+
+const UK_POSTCODE = /\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/;
+
+export function postalCodeFromGeocode(place: any): string {
+  const components = Array.isArray(place?.address_components) ? place.address_components : [];
+  const match = components.find((part: any) => Array.isArray(part?.types) && part.types.includes('postal_code'));
+  const fromComponent = String(match?.long_name || match?.short_name || '').trim();
+  if (fromComponent) {
+    return fromComponent.toUpperCase();
+  }
+
+  const formatted = String(place?.formatted_address || '').toUpperCase();
+  const found = formatted.match(UK_POSTCODE);
+  if (!found) {
+    return '';
+  }
+
+  const compact = found[1].replace(/\s+/g, '');
+  return `${compact.slice(0, -3)} ${compact.slice(-3)}`;
 }
 
 export interface PlaceSuggestion {
@@ -478,6 +499,7 @@ export class GeocodingService {
       lat: typeof location.lat === 'function' ? location.lat() : Number(location.lat),
       lng: typeof location.lng === 'function' ? location.lng() : Number(location.lng),
       formattedAddress: place.formatted_address || '',
+      postalCode: postalCodeFromGeocode(place),
       placeId: place.place_id
     };
   }

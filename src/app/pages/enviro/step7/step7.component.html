@@ -91,6 +91,8 @@
       <ion-textarea label="Witness statement" label-placement="stacked" fill="outline" auto-grow="true" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.notebook_entries.witness_statement"></ion-textarea>
     </ng-container>
 
+    <app-walk-off-fields *ngIf="isWalkOff" [enviro]="enviro_post" [showStatement]="true" (changed)="saveEnviroData()"></app-walk-off-fields>
+
     <ion-textarea label="Officer statement" label-placement="stacked" fill="outline" auto-grow="true" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.notebook_entries.officer_statement"></ion-textarea>
   </section>
 

@@ -30,6 +30,7 @@ function completeDraft(): EnviroPost {
   enviro.action_id = 5;
   enviro.language = 'English';
   enviro.offence_location = 'High Street';
+  enviro.offence_postal_code = 'BS1 4DJ';
   enviro.town_area = 'Central';
   enviro.poi = 'Tesco';
   enviro.poi_prefix_id = 2;
@@ -100,6 +101,18 @@ describe('fpn-core-validation', () => {
     expect(findFirstMissingFpnField(enviro)?.field).toBe('poi_prefix_id');
   });
 
+  it('requires the offence postal code on the location step', () => {
+    const enviro = completeDraft();
+    enviro.offence_postal_code = '  ';
+
+    const gap = findFirstMissingFpnField(enviro);
+
+    expect(gap?.field).toBe('offence_postal_code');
+    expect(gap?.message).toContain('Offence Postal Code');
+    expect(gap?.wizardStep).toBe('place');
+    expect(gap?.stepperStep).toBe(5);
+  });
+
   it('sends missing timestamps back to the location step', () => {
     const enviro = completeDraft();
     enviro.offence_datetime = '';
@@ -168,6 +181,60 @@ describe('fpn-core-validation', () => {
     expect(findFirstMissingNotebookField(enviro)?.field).toBe('nearest_bin');
 
     notebook.nearest_bin = '8';
+    expect(findFirstMissingNotebookField(enviro)).toBeNull();
+  });
+
+  it('does not require a name, address, or date of birth for a walk off', () => {
+    const enviro = completeDraft();
+    enviro.subject_type = 'walkoff';
+    enviro.salutation = '';
+    enviro.first_name = '';
+    enviro.last_name = '';
+    enviro.address = '';
+    enviro.town = '';
+    enviro.post_code = '';
+    enviro.date_of_birth = '';
+    enviro.walk_off.vehicle_state = 'parked';
+    enviro.walk_off.registration_plate = 'AB12 CDE';
+    enviro.walk_off.car_make_id = 1;
+    enviro.walk_off.car_model_id = 2;
+    enviro.walk_off.car_colour_id = 3;
+    enviro.walk_off.offence_type_description = 'Cigarette end';
+    enviro.walk_off.clothing_details = 'Blue jacket';
+
+    expect(findFirstMissingFpnField(enviro)).toBeNull();
+  });
+
+  it('sends an incomplete walk off back to the offender step', () => {
+    const enviro = completeDraft();
+    enviro.subject_type = 'walkoff';
+    enviro.walk_off.registration_plate = '';
+
+    expect(findFirstMissingFpnField(enviro)?.field).toBe('vehicle_state');
+    expect(findFirstMissingFpnField(enviro)?.wizardStep).toBe('offender');
+  });
+
+  it('requires a walk off statement in the notebook', () => {
+    const enviro = completeDraft();
+    enviro.subject_type = 'walkoff';
+    const notebook = new NotebookEntry();
+    notebook.is_fpn_advised = 'yes';
+    notebook.is_fpn_handed = 'yes';
+    notebook.height_in_feet = '5';
+    notebook.height_in_inch = '8';
+    notebook.build = '2';
+    notebook.hair = 3;
+    notebook.distance_from_offender = '2';
+    notebook.nearest_bin = '4';
+    notebook.gender = 'Male';
+    notebook.visibility_id = 1;
+    notebook.weather_id = 1;
+    notebook.ethnicity_id = 1;
+    enviro.notebook_entries = notebook;
+
+    expect(findFirstMissingNotebookField(enviro)?.field).toBe('statement_key');
+
+    enviro.walk_off.statement_key = 'driver_drove_away';
     expect(findFirstMissingNotebookField(enviro)).toBeNull();
   });
 

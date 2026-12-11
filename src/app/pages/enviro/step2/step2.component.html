@@ -5,30 +5,36 @@
       <h2>Offender detail</h2>
     </div>
 
-    <ion-select interface="action-sheet" label="Title *" label-placement="stacked" fill="outline" multiple="false" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.salutation">
+    <ion-button *ngIf="!isWalkOff" expand="block" color="medium" (click)="setWalkOff(true)">Walk Off</ion-button>
+    <p class="ep-note" *ngIf="isWalkOff">Walk off selected. Name, address and date of birth are not required. Record the vehicle instead.</p>
+    <ion-button *ngIf="isWalkOff" expand="block" fill="clear" (click)="setWalkOff(false)">Use offender details</ion-button>
+
+    <app-walk-off-fields *ngIf="isWalkOff" [enviro]="enviro_post" (changed)="saveEnviroData()"></app-walk-off-fields>
+
+    <ion-select interface="action-sheet" [label]="isWalkOff ? 'Title' : 'Title *'" label-placement="stacked" fill="outline" multiple="false" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.salutation">
       <ion-select-option *ngFor="let salutation of salutations">
         {{ salutation.title }}
       </ion-select-option>
     </ion-select>
 
     <div class="ep-field-row">
-      <ion-input label="Forename *" label-placement="stacked" fill="outline" type="text" maxlength="250" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.first_name"></ion-input>
-      <ion-input label="Surname *" label-placement="stacked" fill="outline" type="text" maxlength="250" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.last_name"></ion-input>
+      <ion-input [label]="isWalkOff ? 'Forename' : 'Forename *'" label-placement="stacked" fill="outline" type="text" maxlength="250" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.first_name"></ion-input>
+      <ion-input [label]="isWalkOff ? 'Surname' : 'Surname *'" label-placement="stacked" fill="outline" type="text" maxlength="250" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.last_name"></ion-input>
     </div>
 
-    <ion-textarea label="Address *" label-placement="stacked" fill="outline" auto-grow="true" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.address"></ion-textarea>
-    <ion-input label="Town *" label-placement="stacked" fill="outline" type="text" maxlength="250" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.town"></ion-input>
+    <ion-textarea [label]="isWalkOff ? 'Address' : 'Address *'" label-placement="stacked" fill="outline" auto-grow="true" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.address"></ion-textarea>
+    <ion-input [label]="isWalkOff ? 'Town' : 'Town *'" label-placement="stacked" fill="outline" type="text" maxlength="250" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.town"></ion-input>
 
     <div class="ep-field-row">
-      <ion-input label="Country *" label-placement="stacked" fill="outline" type="text" maxlength="250" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.county" disabled="true"></ion-input>
-      <ion-input label="Postal code *" label-placement="stacked" fill="outline" type="text" maxlength="250" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.post_code" style="text-transform:uppercase"></ion-input>
+      <ion-input [label]="isWalkOff ? 'Country' : 'Country *'" label-placement="stacked" fill="outline" type="text" maxlength="250" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.county" disabled="true"></ion-input>
+      <ion-input [label]="isWalkOff ? 'Postal code' : 'Postal code *'" label-placement="stacked" fill="outline" type="text" maxlength="250" (ionChange)="saveEnviroData()" [(ngModel)]="enviro_post.post_code" style="text-transform:uppercase"></ion-input>
     </div>
   </section>
 
   <section class="ep-section">
     <div class="ep-section__head">
       <p class="ep-kicker">Identity</p>
-      <h3>Date of birth</h3>
+      <h3>{{ isWalkOff ? 'Date of birth' : 'Date of birth *' }}</h3>
     </div>
 
     <div class="ep-field-row" style="grid-template-columns: 1fr 1fr 1.2fr;">
@@ -38,7 +44,7 @@
     </div>
 
     <p class="ep-note" *ngIf="validation_message">{{ validation_message }}</p>
-    <ion-button expand="block" class="validate-search" (click)="ValidatePerson();">Validate personal details</ion-button>
+    <ion-button *ngIf="!isWalkOff" expand="block" class="validate-search" (click)="ValidatePerson();">Validate personal details</ion-button>
   </section>
 
   <section class="ep-section">

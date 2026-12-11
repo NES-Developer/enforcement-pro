@@ -19,6 +19,7 @@ function place() {
     zone_id: 9,
     location_id: 3,
     offence_location: 'High Street',
+    offence_postal_code: 'BS1 4DJ',
     town_area: 'Central',
     poi: 'Tesco',
     poi_prefix_id: 2,
@@ -91,6 +92,7 @@ describe('notebook-gate', () => {
     expect(draft.zone_id).toBe(9);
     expect(draft.location_id).toBe(3);
     expect(draft.offence_location).toBe('High Street');
+    expect(draft.offence_postal_code).toBe('BS1 4DJ');
     expect(draft.town_area).toBe('Central');
     expect(draft.poi).toBe('Tesco');
     expect(draft.land_type_id).toBe(1);

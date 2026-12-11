@@ -7,7 +7,7 @@
     </div>
 
     <p class="place-note place-note--poor" *ngIf="poorNetwork">
-      Network is poor, so the address search may not run. Enter the offence location, town / ward, and point of interest yourself. They still need to be real details.
+      Network is poor, so the address search may not run. Enter the offence location, offence postal code, town / ward, and point of interest yourself. They still need to be real details.
     </p>
     <p class="place-note" *ngIf="locationHint && !poorNetwork">{{ locationHint }}</p>
 
@@ -59,6 +59,19 @@
     </ion-button>
 
     <div class="place-details" *ngIf="showDetails">
+      <ion-input
+        label="Offence Postal Code *"
+        label-placement="stacked"
+        fill="outline"
+        type="text"
+        maxlength="20"
+        autocapitalize="characters"
+        style="text-transform:uppercase"
+        (ionChange)="saveEnviroData()"
+        [(ngModel)]="enviro_post.offence_postal_code">
+      </ion-input>
+      <p class="place-hint">Filled from the address search when a postcode is available. It is saved in capitals.</p>
+
       <ng-container *ngIf="zones.length; else townText">
         <ion-searchbar
           [(ngModel)]="townSearch"

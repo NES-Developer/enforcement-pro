@@ -1,5 +1,6 @@
 import { IonDatetime } from "@ionic/angular";
 import { NotebookEntry } from "./notebook-entry";
+import { WalkOffDetails } from "./walk-off";
 import moment from 'moment';  // Import moment.js for date formatting
 
 export class EnviroPost {
@@ -35,6 +36,9 @@ export class EnviroPost {
    language: string = 'English';
    admin_id: number = 0;
    offender_id: number = 0;
+   subject_type: 'offender' | 'walkoff' = 'offender';
+   walk_off: WalkOffDetails = new WalkOffDetails();
+   offence_images_timestamped: boolean = false;
    prefix_id: number = 0;
    location_id: number = 0;
    action_id: number = 0;
@@ -44,6 +48,7 @@ export class EnviroPost {
    description: string = '';
    description_waste: string = '';
    offence_location: string = '';
+   offence_postal_code: string = '';
    land_type_id: number = 0;
    town_area: string = '';
    poi_prefix_id: number = 0;

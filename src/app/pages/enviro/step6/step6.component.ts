@@ -10,6 +10,7 @@ import { OffenceGroup } from '../../../models/offence-group';
 import { Offence } from '../../../models/offence';
 import { SiteOffence } from 'src/app/models/site-offence';
 import { EnviroPage } from '../enviro.page';
+import { isWalkOff } from '../../../helpers/walk-off';
 
 @Component({
   selector: 'app-step6',
@@ -25,6 +26,10 @@ export class Step6Component implements OnInit, AfterViewChecked {
     selected_site_offence: SiteOffence | undefined;
 
     today: number = Date.now();
+
+    get isWalkOff(): boolean {
+        return isWalkOff(this.enviro_post);
+    }
 
 
     constructor(

@@ -7,7 +7,7 @@
         <div class="ep-page-head">
             <p class="ep-kicker">Evidence notes</p>
             <h1>Notebook</h1>
-            <p *ngIf="id == 0">{{ enviro_post.first_name }} {{ enviro_post.last_name }}</p>
+            <p *ngIf="id == 0">{{ personLabel }}</p>
             <p *ngIf="id > 0">FPN {{ fpn_number }}</p>
         </div>
 
@@ -102,6 +102,8 @@
                 <ion-input label="Witness address" label-placement="stacked" fill="outline" type="text" maxlength="250" (ionChange)="saveEnviroData()" [(ngModel)]="notebook_entries.witness_address"></ion-input>
                 <ion-textarea label="Witness statement" label-placement="stacked" fill="outline" auto-grow="true" (ionChange)="saveEnviroData()" [(ngModel)]="notebook_entries.witness_statement"></ion-textarea>
             </ng-container>
+
+            <app-walk-off-fields *ngIf="isWalkOff" [enviro]="enviro_post" [notebook]="notebook_entries" [showStatement]="true" (changed)="saveEnviroData()"></app-walk-off-fields>
 
             <ion-textarea label="Officer statement" label-placement="stacked" fill="outline" auto-grow="true" (ionChange)="saveEnviroData()" [(ngModel)]="notebook_entries.officer_statement"></ion-textarea>
         </section>
