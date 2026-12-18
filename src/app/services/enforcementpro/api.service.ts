@@ -1,5 +1,6 @@
 import { from, Observable } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { map, tap } from 'rxjs/operators';
+import { VehicleLookupResult } from '../../helpers/vehicle-lookup';
 import { Injectable } from '@angular/core';
 import { AppHttpService } from './app-http.service';
 import { DataService } from './data.service';
@@ -37,6 +38,22 @@ export class ApiService {
 
     postNoteBook(data: NotebookEntry): Observable<any> {
         return this.appHttp.post(`${this.baseUrl}/enviro/notebook`, data);
+    }
+
+    lookupVehicle(registration: string): Observable<VehicleLookupResult> {
+        return this.appHttp.post(`${this.baseUrl}/vehicle-lookup`, {
+            registration_number: registration
+        }, {
+            timeoutMs: 20000
+        }).pipe(
+            map((response) => {
+                const data = response?.data;
+                if (!response?.success || !data) {
+                    throw new Error(response?.message || 'Vehicle lookup failed.');
+                }
+                return data as VehicleLookupResult;
+            })
+        );
     }
 
     reviewPhoto(data: { case_key: string; image_key: string; label: string; image: string; offence?: string }): Observable<any> {

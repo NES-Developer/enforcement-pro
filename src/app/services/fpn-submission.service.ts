@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
 import { findFirstMissingNotebookField } from '../helpers/fpn-core-validation';
+import { applyWalkOffProofs } from '../helpers/walk-off';
 import { compressDataUrl, estimateDataUrlBytes } from '../helpers/image-compress';
 import { EnviroPost } from '../models/enviro';
 import { NotebookEntry } from '../models/notebook-entry';
@@ -346,6 +347,7 @@ export class FpnSubmissionService {
         if (String(payload.subject_type || '').toLowerCase() === 'walkoff') {
             payload.subject_type = 'walkoff';
             (payload as any).is_walk_off = true;
+            applyWalkOffProofs(payload, this.data.getAddressVerifiedBy(), this.data.getIDShown());
         } else {
             payload.subject_type = 'offender';
             (payload as any).is_walk_off = false;

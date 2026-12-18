@@ -23,7 +23,6 @@ import { BackgroundTaskService } from '../../services/background-task.service';
 import { TrackingService } from '../../services/tracking.service';
 import { FpnSubmissionService } from '../../services/fpn-submission.service';
 import { ThermalPrinterService } from '../../services/thermal-printer.service';
-import { OfflineTicketService } from '../../services/offline-ticket.service';
 import { QueueSyncService } from '../../services/queue-sync.service';
 import { findFirstMissingFpnField, findFirstMissingNotebookField, metresValue } from '../../helpers/fpn-core-validation';
 import { isWalkOff, personLabel as walkOffPersonLabel } from '../../helpers/walk-off';
@@ -94,7 +93,6 @@ export class NotebookPage implements OnInit, OnDestroy {
         private tracking: TrackingService,
         private fpnSubmission: FpnSubmissionService,
         private printer: ThermalPrinterService,
-        private offlineTicket: OfflineTicketService,
         private queueSync: QueueSyncService,
         private aiPrefill: AiPrefillService,
     ) 
@@ -338,11 +336,11 @@ export class NotebookPage implements OnInit, OnDestroy {
                     }
 
                     if (result.status === 'queued') {
-                        if (print && !result.message.includes('already uploading')) {
-                            this.offlineTicket.printFor(this.enviro_post).catch(() => undefined);
-                        }
                         this.queueSync.start();
-                        this.presentAlert('Queued', result.message);
+                        const offlineNote = print
+                            ? ' Offline printing is in the queue. Choose Print offline for a device copy.'
+                            : '';
+                        this.presentAlert('Queued', `${result.message || 'FPN queued.'}${offlineNote}`);
                         this.route('/queue');
                         return;
                     }

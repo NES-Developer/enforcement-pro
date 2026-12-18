@@ -11,7 +11,7 @@
 
   <div class="ep-steps">
     <div class="ep-steps__meta">
-      <span>Step {{ currentStep }} of 8</span>
+      <span>Step {{ shownStep }} of {{ shownTotal }}</span>
       <span class="ep-steps__title">{{ stepTitle }}</span>
     </div>
     <div class="ep-steps__track">
@@ -48,10 +48,10 @@
 
   <div class="ep-wizard-bar ep-wizard-bar--grid" *ngIf="currentStep > 6">
     <ion-button expand="block" color="medium" (click)="previousStep()">Back</ion-button>
-    <ion-button expand="block" color="light" (click)="saveFPN()">Save</ion-button>
-    <ion-button expand="block" color="medium" *ngIf="currentStep === 7" (click)="nextStep()">Add notebook</ion-button>
+    <ion-button expand="block" color="light" *ngIf="!isWalkOffCase" (click)="saveFPN()">Save</ion-button>
+    <ion-button expand="block" color="medium" *ngIf="currentStep === 7 && !isWalkOffCase" (click)="nextStep()">Add notebook</ion-button>
     <ion-button expand="block" color="success" class="ep-wizard-bar__span" (click)="submitForm()">Submit</ion-button>
-    <ion-button expand="block" color="secondary" class="ep-wizard-bar__span" *ngIf="showOffender2" (click)="issueOffender2()">
+    <ion-button expand="block" color="secondary" class="ep-wizard-bar__span" *ngIf="showOffender2 && !isWalkOffCase" (click)="issueOffender2()">
       Offender 2
     </ion-button>
     <p class="ep-wizard-bar__hint" *ngIf="showOffender2">Prints this FPN, then starts the second offender at the same place.</p>

@@ -17,6 +17,14 @@ import { Site } from '../../models/site';
 import { Build } from '../../models/build';
 import { HairColour } from '../../models/hair_colour';
 import { CarColourOption, CarMakeOption, CarModelOption } from '../../models/walk-off';
+
+export interface OfflineTicketTemplate {
+    id: number;
+    name: string;
+    offence_group_ids: number[];
+    logo_width: number;
+    template: string;
+}
 import { ensureWalkOff } from '../../helpers/walk-off';
 import { NotebookEntry } from '../../models/notebook-entry';
 import {
@@ -123,6 +131,9 @@ export class DataService {
     private offence_types: any[] = [];
 
     private fpn_number_offline_printer: any[] = [];
+    private offline_tickets: OfflineTicketTemplate[] = [];
+    private offline_logo = '';
+    private offline_logo_width = 250;
     private tracking_queue: AppLog[] = [];
     private selectedZoneSubject = new BehaviorSubject<any>(null);
     private zoneDetectionStatusSubject = new BehaviorSubject<ZoneDetectionStatus>(this.zone_detection_status);
@@ -216,6 +227,8 @@ export class DataService {
         this.sites = await this.loadArrayFromLocalStorage('sites');
         this.offence_types = await this.loadArrayFromLocalStorage('offence_types');
         this.fpn_number_offline_printer = await this.loadArrayFromLocalStorage('fpn_number_offline_printer');
+        this.offline_tickets = this.normaliseOfflineTickets(await this.loadArrayFromLocalStorage('offline_ticket_templates'));
+        this.applyStoredLogo(await this.loadObjectFromLocalStorage('offline_logo'));
         this.tracking_queue = await this.loadArrayFromLocalStorage('tracking_queue');
 
         this.enviro_post = await this.loadObjectFromLocalStorage('enviro_post') ?? this.enviro_post;
@@ -679,6 +692,112 @@ export class DataService {
         const offences = this.extractOffencesFromSiteOffences(siteOffences);
         this.setOffences(offences);
         this.setOffenceGroups(this.extractOffenceGroupsFromOffences(offences));
+
+        if (payload.offline_tickets && typeof payload.offline_tickets === 'object') {
+            this.setOfflineTickets(payload.offline_tickets.items);
+            this.cacheOfflineLogo(payload.offline_tickets.logo_url || '', Number(payload.offline_tickets.logo_width) || 250);
+        }
+    }
+
+    getOfflineTickets(): OfflineTicketTemplate[] {
+        return this.offline_tickets || [];
+    }
+
+    pickOfflineTicket(offenceGroupId: number): OfflineTicketTemplate | null {
+        const items = this.getOfflineTickets();
+        const groupId = Number(offenceGroupId) || 0;
+        const specific = items.find((item) => item.offence_group_ids.includes(groupId));
+        if (specific) {
+            return specific;
+        }
+
+        return items.find((item) => item.offence_group_ids.length === 0) || null;
+    }
+
+    getOfflineLogo(): string {
+        return this.offline_logo || '';
+    }
+
+    getOfflineLogoWidth(): number {
+        return this.offline_logo_width > 0 ? this.offline_logo_width : 250;
+    }
+
+    private setOfflineTickets(items: any): void {
+        this.offline_tickets = this.normaliseOfflineTickets(items);
+        void this.saveArrayToLocalStorage('offline_ticket_templates', this.offline_tickets);
+    }
+
+    private normaliseOfflineTickets(items: any): OfflineTicketTemplate[] {
+        if (!Array.isArray(items)) {
+            return [];
+        }
+
+        return items
+            .filter((item) => typeof item?.template === 'string' && item.template.trim() !== '')
+            .map((item) => ({
+                id: Number(item.id) || 0,
+                name: String(item.name || 'Ticket'),
+                offence_group_ids: Array.isArray(item.offence_group_ids)
+                    ? item.offence_group_ids.map((id: any) => Number(id)).filter((id: number) => id > 0)
+                    : [],
+                logo_width: Number(item.logo_width) || 250,
+                template: String(item.template),
+            }));
+    }
+
+    private applyStoredLogo(stored: any): void {
+        if (stored && typeof stored.dataUrl === 'string' && stored.dataUrl.startsWith('data:image/')) {
+            this.offline_logo = stored.dataUrl;
+        } else if (stored && typeof stored.url === 'string') {
+            this.offline_logo = stored.url;
+        }
+        const width = Number(stored?.width);
+        if (width > 0) {
+            this.offline_logo_width = width;
+        }
+    }
+
+    private cacheOfflineLogo(url: string, width: number): void {
+        this.offline_logo_width = width > 0 ? width : 250;
+        const logoUrl = String(url || '').trim();
+        if (!logoUrl) {
+            this.offline_logo = '';
+            void this.saveObjectToLocalStorage('offline_logo', { url: '', dataUrl: '', width: this.offline_logo_width });
+            return;
+        }
+
+        const cached = this.readBrowserObject('offline_logo');
+        if (cached?.url === logoUrl && typeof cached.dataUrl === 'string' && cached.dataUrl.startsWith('data:image/')) {
+            this.offline_logo = cached.dataUrl;
+            return;
+        }
+
+        this.offline_logo = logoUrl;
+        fetch(logoUrl)
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error('logo');
+                }
+                return response.blob();
+            })
+            .then((blob) => new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = () => reject(reader.error);
+                reader.readAsDataURL(blob);
+            }))
+            .then((dataUrl) => {
+                if (!dataUrl.startsWith('data:image/')) {
+                    return;
+                }
+                this.offline_logo = dataUrl;
+                void this.saveObjectToLocalStorage('offline_logo', {
+                    url: logoUrl,
+                    dataUrl,
+                    width: this.offline_logo_width,
+                });
+            })
+            .catch(() => undefined);
     }
 
     setSalutations(salutations: Salutation[]): void {
@@ -994,7 +1113,9 @@ export class DataService {
         if (!Array.isArray(this.enviro_post.offence_images)) {
             this.enviro_post.offence_images = [];
         }
-        if (this.enviro_post.subject_type !== 'walkoff') {
+        if (String(this.enviro_post.subject_type || '').trim().toLowerCase() === 'walkoff') {
+            this.enviro_post.subject_type = 'walkoff';
+        } else {
             this.enviro_post.subject_type = 'offender';
         }
         ensureWalkOff(this.enviro_post);
@@ -1286,6 +1407,8 @@ export class DataService {
         this.visibility = this.normalizeVisibilityLookups(this.readBrowserArray('visibility') ?? this.visibility);
         this.zones = this.readBrowserArray('zones') ?? this.zones;
         this.sites = this.readBrowserArray('sites') ?? this.sites;
+        this.offline_tickets = this.normaliseOfflineTickets(this.readBrowserArray('offline_ticket_templates') ?? this.offline_tickets);
+        this.applyStoredLogo(this.readBrowserObject('offline_logo'));
         this.site_offences = this.readBrowserArray('site_offences') ?? this.site_offences;
         this.address_verifed_by = this.normalizeMachineLookups(this.readBrowserArray('address_verifed_by') ?? this.address_verifed_by);
         this.id_shown = this.normalizeMachineLookups(this.readBrowserArray('id_shown') ?? this.id_shown);

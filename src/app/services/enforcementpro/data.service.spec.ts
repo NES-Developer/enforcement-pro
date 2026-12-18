@@ -118,4 +118,25 @@ describe('DataService', () => {
     expect(service.checkNoteBookEntriesData()).toBe(false);
     expect(service.checkFPNData()).toBe(false);
   });
+
+  it('stores the site ticket template sent with FPN data', () => {
+    service = TestBed.inject(DataService);
+
+    service.applyFPNData({
+      data: {
+        offline_tickets: {
+          logo_url: '',
+          logo_width: 250,
+          items: [
+            { id: 13, name: 'Litter ticket', offence_group_ids: [2, 38], logo_width: 150, template: '<p>{{FPN_NUMBER}}</p>' },
+            { id: 10, name: 'Ticket', offence_group_ids: [], logo_width: 250, template: '<p>{{SITE}}</p>' },
+          ],
+        },
+      },
+    });
+
+    expect(service.pickOfflineTicket(38)?.id).toBe(13);
+    expect(service.pickOfflineTicket(1)?.id).toBe(10);
+    expect(service.getOfflineLogo()).toBe('');
+  });
 });

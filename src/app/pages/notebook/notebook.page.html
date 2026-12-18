@@ -111,7 +111,7 @@
         <section class="ep-actions" *ngIf="id == 0">
             <ion-button expand="block" color="medium" (click)="route('/queue')">Back</ion-button>
             <ion-button expand="block" (click)="submitFpn(false)">Submit</ion-button>
-            <ion-button expand="block" color="success" (click)="submitFpn(true)">Submit & print</ion-button>
+            <ion-button expand="block" color="success" *ngIf="!isWalkOff" (click)="submitFpn(true)">Submit & print</ion-button>
         </section>
 
         <section class="ep-actions" *ngIf="id > 0">

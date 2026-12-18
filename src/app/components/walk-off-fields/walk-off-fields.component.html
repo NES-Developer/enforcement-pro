@@ -10,7 +10,10 @@
     <ion-select-option *ngFor="let state of vehicleStates" [value]="state.value">{{ state.label }}</ion-select-option>
   </ion-select>
 
-  <ion-input label="Registration plate *" label-placement="stacked" fill="outline" type="text" maxlength="16" style="text-transform:uppercase" [(ngModel)]="walkOff.registration_plate" (ionChange)="save()"></ion-input>
+  <ion-input label="Registration plate *" label-placement="stacked" fill="outline" type="text" maxlength="16" style="text-transform:uppercase" [(ngModel)]="walkOff.registration_plate" (ionInput)="onPlateInput($event)" (ionChange)="save()"></ion-input>
+  <ion-button *ngIf="hasRegistration" expand="block" (click)="lookupVehicle()" [disabled]="lookingUp">{{ lookingUp ? 'Looking up vehicle…' : 'Look up vehicle' }}</ion-button>
+  <p class="ep-field-hint" *ngIf="lookupMessage">{{ lookupMessage }}</p>
+  <p class="ep-note" *ngIf="lookupError">{{ lookupError }}</p>
 
   <ion-select interface="action-sheet" label="Car make *" label-placement="stacked" fill="outline" [(ngModel)]="walkOff.car_make_id" (ionChange)="onMakeChange()">
     <ion-select-option *ngFor="let make of makes" [value]="make.id">{{ make.name }}</ion-select-option>
@@ -24,7 +27,6 @@
     <ion-select-option *ngFor="let colour of colours" [value]="colour.id">{{ colour.name }} ({{ colour.code }})</ion-select-option>
   </ion-select>
 
-  <ion-input label="Litter type *" label-placement="stacked" fill="outline" type="text" maxlength="500" [(ngModel)]="walkOff.offence_type_description" (ionChange)="save()"></ion-input>
   <ion-textarea label="Offender clothing details *" label-placement="stacked" fill="outline" auto-grow="true" [(ngModel)]="walkOff.clothing_details" (ionChange)="save()"></ion-textarea>
 
   <ion-select *ngIf="showStatement" interface="action-sheet" label="Select a statement *" label-placement="stacked" fill="outline" [(ngModel)]="walkOff.statement_key" (ionChange)="onStatementChange()">

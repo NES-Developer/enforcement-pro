@@ -32,6 +32,50 @@ export function applyWalkOffStatement(enviro: EnviroPost, notebook: NotebookEntr
   }
 }
 
+export const WALK_OFF_PROOF_LABEL = 'walk off';
+
+export function walkOffOptionId(options: Array<{ id?: unknown; textOnMachine?: string; name?: string }> | null | undefined): string {
+  const match = (options || []).find((option) => {
+    const label = String(option?.textOnMachine || option?.name || '').trim().toLowerCase();
+    return label === WALK_OFF_PROOF_LABEL;
+  });
+  const id = Number(match?.id);
+  return Number.isFinite(id) && id > 0 ? String(id) : '';
+}
+
+export function applyWalkOffProofs(
+  enviro: EnviroPost,
+  addressOptions: Array<{ id?: unknown; textOnMachine?: string; name?: string }>,
+  idOptions: Array<{ id?: unknown; textOnMachine?: string; name?: string }>
+): void {
+  if (!isWalkOff(enviro)) {
+    return;
+  }
+  const addressId = walkOffOptionId(addressOptions);
+  const idId = walkOffOptionId(idOptions);
+  if (addressId) {
+    enviro.proof_of_address = addressId;
+  }
+  if (idId) {
+    enviro.proof_of_id = idId;
+  }
+}
+
+export function clearWalkOffProofs(
+  enviro: EnviroPost,
+  addressOptions: Array<{ id?: unknown; textOnMachine?: string; name?: string }>,
+  idOptions: Array<{ id?: unknown; textOnMachine?: string; name?: string }>
+): void {
+  const addressId = walkOffOptionId(addressOptions);
+  const idId = walkOffOptionId(idOptions);
+  if (addressId && String(enviro.proof_of_address) === addressId) {
+    enviro.proof_of_address = '';
+  }
+  if (idId && String(enviro.proof_of_id) === idId) {
+    enviro.proof_of_id = '';
+  }
+}
+
 export function personLabel(enviro: EnviroPost | null | undefined): string {
   const name = `${enviro?.first_name || ''} ${enviro?.last_name || ''}`.trim();
   if (!isWalkOff(enviro)) {

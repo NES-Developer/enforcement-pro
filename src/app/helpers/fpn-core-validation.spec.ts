@@ -199,8 +199,9 @@ describe('fpn-core-validation', () => {
     enviro.walk_off.car_make_id = 1;
     enviro.walk_off.car_model_id = 2;
     enviro.walk_off.car_colour_id = 3;
-    enviro.walk_off.offence_type_description = 'Cigarette end';
     enviro.walk_off.clothing_details = 'Blue jacket';
+    enviro.proof_of_address = '';
+    enviro.proof_of_id = '';
 
     expect(findFirstMissingFpnField(enviro)).toBeNull();
   });

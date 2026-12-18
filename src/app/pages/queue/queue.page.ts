@@ -294,13 +294,13 @@ export class QueuePage implements OnInit, OnDestroy {
             }
 
             if (result.status === 'queued') {
-                if (print) {
-                    this.offlineTicket.printFor(enviro_post).catch(() => undefined);
-                }
                 this.queueSync.start();
                 this.data.noteFpnIssued(enviro_post, result.response, false);
                 this.settleAi(enviro_post, result.response);
                 this.refresh();
+                if (print) {
+                    this.presentAlert('Queued', 'This FPN is still on the device. Submit again when you have a connection for the office ticket. Choose Print offline on this item for a device copy.');
+                }
                 return;
             }
 
@@ -373,20 +373,51 @@ export class QueuePage implements OnInit, OnDestroy {
             return;
         }
 
-        const ticket = this.ticketHtml(enviro_post) || this.prepareOfflineTicket(enviro_post);
+        const alert = await this.alertController.create({
+            header: 'Offline print',
+            message: this.offlinePrintMessage(enviro_post),
+            buttons: [
+                { text: 'Cancel', role: 'cancel' },
+                {
+                    text: 'Print offline',
+                    handler: () => {
+                        void this.runOfflinePrint(enviro_post);
+                    },
+                },
+            ],
+        });
+        await alert.present();
+    }
 
-        if (!ticket) {
+    private offlinePrintMessage(enviro_post: any): string {
+        const template = this.data.pickOfflineTicket(Number(enviro_post?.offence_id) || 0);
+        if (template) {
+            return 'This prints an offline copy from the site ticket template stored on this device, including the site logo. It uses the same typeface and sizes as the office ticket. It is a device copy, not the office ticket.';
+        }
+
+        return 'No site ticket template is stored on this device yet. Refresh FPN data while you are online. You can still print the device ticket. It is a device copy, not the office ticket.';
+    }
+
+    private async runOfflinePrint(enviro_post: any): Promise<void> {
+        if (this.isSubmitting) {
             return;
         }
+
+        const ticket = this.buildTicketHtml(enviro_post);
+        if (!ticket) {
+            this.presentAlert('Error', 'Refresh FPN data while online, then try Print offline again.');
+            return;
+        }
+        enviro_post.ticket_html = ticket;
 
         this.isSubmitting = true;
         this.loading.showLoading();
 
         try {
             await this.offlineTicket.printHtml(ticket);
-            this.presentAlert('Success', 'Ticket printed successfully.');
+            this.presentAlert('Offline print', 'Offline copy sent to the printer.');
         } catch (error: any) {
-            this.presentAlert('Print Error', error?.message || 'Unable to print ticket.');
+            this.presentAlert('Print Error', error?.message || 'Unable to print the offline copy.');
         } finally {
             this.isSubmitting = false;
             this.loading.hideLoading();

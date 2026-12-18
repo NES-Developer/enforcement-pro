@@ -16,6 +16,7 @@ import htmlToImage from 'html-to-image';
 import { toPng, toJpeg, toBlob, toPixelData, toSvg } from 'html-to-image';
 import moment from 'moment';  // Import moment.js for date formatting
 import { FPNBarcode } from '../models/fpn-barcode';
+import { walkOffStatement } from '../helpers/walk-off';
 
 @Injectable({
     providedIn: 'root',
@@ -102,6 +103,11 @@ export class TicketService {
             signature,
         };
 
+        const siteTicket = this.siteTemplateHtml(enviro_post, ctx);
+        if (siteTicket) {
+            return this.parseTicketTemplate(siteTicket);
+        }
+
         if (this.isNoticeOfIntentSite(site)) {
             return this.parseTicketTemplate(this.noticeOfIntentTicketHtml(ctx));
         }
@@ -138,7 +144,143 @@ export class TicketService {
     }
 
     private siteHeadingHtml(site: Site | null | undefined): string {
-        return site?.name ? `<h1 class="mb-0">${this.escapeHtml(site.name)}</h1>` : '';
+        const name = site?.name ? `<h1 class="mb-0">${this.escapeHtml(site.name)}</h1>` : '';
+        return `${this.logoHtml()}${name}`;
+    }
+
+    private siteTemplateHtml(enviro_post: EnviroPost, ctx: any): string | null {
+        const ticket = this.data.pickOfflineTicket(Number(enviro_post.offence_id) || 0);
+        if (!ticket?.template) {
+            return null;
+        }
+
+        const slug = String(ctx.slug || '');
+        const paysite = `https://paymyfpn.co.uk/fpn/${slug}`;
+        const repSite = `https://paymyfpn.co.uk/fpnrep/${slug}`;
+        const notebook = enviro_post.notebook_entries;
+        const officerName = this.officerName();
+        const issueMoment = enviro_post.issue_datetime || enviro_post.offence_datetime;
+        const names = this.partyNames(enviro_post);
+        const tags: Record<string, string> = {
+            SALUTATION: enviro_post.salutation || '',
+            FIRST_NAME: names.first,
+            LAST_NAME: names.last,
+            DATE_OF_BIRTH: ctx.dob && ctx.dob !== 'N/A' ? ctx.dob : '',
+            OFFENDER_ADDRESS: enviro_post.address || '',
+            OFFENDER_TOWN: enviro_post.town || '',
+            OFFENDER_POSTCODE: enviro_post.post_code || '',
+            ADDRESS_PROOF: this.lookupText(this.data.getAddressVerifiedBy(), enviro_post.proof_of_address),
+            ID_PROOF: this.lookupText(this.data.getIDShown(), enviro_post.proof_of_id),
+            LEGISLATION: ctx.legislation || '',
+            OFFICER_NUMBER: ctx.officerNo || '',
+            OFFICER_NAME: officerName,
+            SIGNATURE: ctx.signature || '',
+            SITE: ctx.siteName || '',
+            SITE_LOGO: this.logoHtml(),
+            SITE_SLUG: slug,
+            FPN_NUMBER: ctx.fpnNumber || '',
+            OFFENCE_ZONE: this.data.findZoneById(Number(enviro_post.zone_id))?.name || '',
+            OFFENCE_GROUP: ctx.offenceName || '',
+            OFFENCE_TYPE: ctx.offenceName || '',
+            OFFENCE_DESCRIPTION: ctx.particulars || '',
+            OFFENCE_LOCATION: enviro_post.offence_location || ctx.location || '',
+            LOCATION_PREFIX: enviro_post.poi || '',
+            LOCATION_SUFFIX: enviro_post.town || '',
+            ACTION: enviro_post.description || '',
+            LAND_TYPE: '',
+            VISIBILITY: this.lookupText(this.data.getVisibility(), notebook?.visibility_id),
+            WEATHER: this.lookupText(this.data.getWeather(), notebook?.weather_id),
+            WALK_OFF_STATEMENT: walkOffStatement(enviro_post.walk_off?.statement_key || '') || notebook?.officer_statement || '',
+            PAYMENT_LINK: `<a href="${paysite}" target="_blank">${this.escapeHtml(paysite)}</a>`,
+            REP_LINK: `<a href="${repSite}" target="_blank">${this.escapeHtml(repSite)}</a>`,
+            REDUCED_AMOUNT: String(ctx.reducedAmount ?? ''),
+            FULL_AMOUNT: String(ctx.fullAmount ?? ''),
+            REDUCED_DAYS: String(ctx.reducedDays ?? ''),
+            FULL_DAYS: String(ctx.fullDays ?? ''),
+            COURT_FEES: '',
+            MAXIMUM_FINE: '',
+            BARCODE: ctx.barcodeHtml || '',
+            QRCODE: this.qrHtml(paysite),
+            TODAY_DATE: moment().format('DD MMM, YYYY'),
+            OFFENCE_ISSUE_DATE: ctx.offenceDate || '',
+            OFFENCE_ISSUE_TIME: ctx.offenceTime || '',
+            OFFENCE_ISSUE_DATETIME: this.formatTicketDateTime(enviro_post.offence_datetime),
+            FPN_ISSUE_DATE: this.formatTicketDate(issueMoment),
+            FPN_ISSUE_TIME: issueMoment ? moment(issueMoment).format('HH:mm') : '',
+            FPN_ISSUE_DATETIME: this.formatTicketDateTime(issueMoment),
+        };
+
+        const htmlTags = new Set(['SITE_LOGO', 'SIGNATURE', 'PAYMENT_LINK', 'REP_LINK', 'BARCODE', 'QRCODE']);
+        return ticket.template.replace(/\{\{([A-Z0-9_]+)\}\}/g, (match, key: string) => {
+            if (!(key in tags)) {
+                return '';
+            }
+            const value = tags[key] ?? '';
+            return htmlTags.has(key) ? value : this.escapeHtml(value);
+        });
+    }
+
+    private logoHtml(): string {
+        const src = String(this.data.getOfflineLogo() || '').trim();
+        if (!src) {
+            return '';
+        }
+
+        const safe = src.replace(/"/g, '');
+        const size = 250;
+        return `<div style="text-align:center"><img src="${safe}" alt="" width="${size}" style="width:${size}px;max-width:100%;height:auto;" /></div>`;
+    }
+
+    private qrHtml(paysite: string): string {
+        if (!paysite || typeof document === 'undefined') {
+            return '';
+        }
+
+        try {
+            const canvas = document.createElement('canvas');
+            QRCode.toCanvas(canvas, paysite, {
+                width: 120,
+                margin: 1,
+            });
+            return `<p style="text-align:center"><img src="${canvas.toDataURL('image/png')}" alt="" width="120" style="width:120px;max-width:100%;height:auto;" /></p>`;
+        } catch {
+            return '';
+        }
+    }
+
+    private partyNames(enviro_post: EnviroPost): { first: string; last: string } {
+        const first = enviro_post.first_name || '';
+        const last = enviro_post.last_name || '';
+        if (!first && !last && enviro_post.walk_off?.registration_plate) {
+            return { first: '', last: enviro_post.walk_off.registration_plate };
+        }
+        return { first, last };
+    }
+
+    private officerName(): string {
+        const user: any = this.auth.getUser();
+        const named = `${user?.first_name || ''} ${user?.last_name || ''}`.trim();
+        return named || user?.name || '';
+    }
+
+    private lookupText(list: any[] | null | undefined, id: any): string {
+        const raw = String(id ?? '').trim();
+        if (!raw || raw === '0') {
+            return '';
+        }
+        const match = (list || []).find((item) => String(item?.id) === raw);
+        if (!match) {
+            return /^\d+$/.test(raw) ? '' : raw;
+        }
+        return String(match.textOnMachine || match.name || match.visibility || '');
+    }
+
+    private formatTicketDateTime(value: any): string {
+        if (!value) {
+            return '';
+        }
+        const parsed = moment(value);
+        return parsed.isValid() ? parsed.format('DD MMM YYYY HH:mm') : '';
     }
 
     private formatTicketDate(value: any): string {
@@ -177,7 +319,7 @@ export class TicketService {
             JsBarcode(canvas, code, {
                 format: 'CODE128',
                 width: 1.5,
-                height: 48,
+                height: 64,
                 displayValue: false,
                 margin: 0,
                 background: '#ffffff',

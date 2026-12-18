@@ -95,10 +95,10 @@ export function findFirstMissingFpnField(
   if (!isBlank(draft.phone) && !isValidPhone(draft.phone)) {
     return gap('phone', 'Please provide a valid UK mobile number, or leave it blank.', 2, 'offender');
   }
-  if (isBlank(draft.proof_of_address)) {
+  if (!isWalkOff(draft) && isBlank(draft.proof_of_address)) {
     return gap('proof_of_address', 'Please provide Proof of Address.', 3, 'proofs');
   }
-  if (isBlank(draft.proof_of_id)) {
+  if (!isWalkOff(draft) && isBlank(draft.proof_of_id)) {
     return gap('proof_of_id', 'Please provide Proof of ID.', 3, 'proofs');
   }
   if (isMissingId(draft.location_id)) {
@@ -310,9 +310,6 @@ function findFirstMissingWalkOffField(draft: EnviroPost): FpnFieldGap | null {
   }
   if (isMissingId(walkOff.car_colour_id)) {
     return gap('car_colour_id', 'Please provide the car colour.', 2, 'offender');
-  }
-  if (isBlank(walkOff.offence_type_description)) {
-    return gap('offence_type_description', 'Please provide the litter type.', 2, 'offender');
   }
   if (isBlank(walkOff.clothing_details)) {
     return gap('clothing_details', 'Please provide the offender clothing details.', 2, 'offender');

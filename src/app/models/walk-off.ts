@@ -18,7 +18,6 @@ export interface CarColourOption {
 export class WalkOffDetails {
   vehicle_state: '' | 'stationary' | 'parked' | 'moving' = '';
   clothing_details: string = '';
-  offence_type_description: string = '';
   car_make_id: number = 0;
   car_model_id: number = 0;
   car_colour_id: number = 0;

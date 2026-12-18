@@ -26,9 +26,9 @@ import { PatrolService } from '../../services/patrol.service';
 import { TrackingService } from '../../services/tracking.service';
 import { AiPrefillService } from '../../services/ai-prefill.service';
 import { ThermalPrinterService } from '../../services/thermal-printer.service';
-import { OfflineTicketService } from '../../services/offline-ticket.service';
 import { QueueSyncService } from '../../services/queue-sync.service';
 import { enviroStepperStep, findFirstMissingFpnField, findFirstMissingNotebookField, hasInProgressFpnDraft } from '../../helpers/fpn-core-validation';
+import { applyWalkOffProofs, isWalkOff } from '../../helpers/walk-off';
 import {
     canIssueFpn,
     canOfferOffender2,
@@ -91,7 +91,6 @@ import {
         private patrol: PatrolService,
         private tracking: TrackingService,
         private printer: ThermalPrinterService,
-        private offlineTicket: OfflineTicketService,
         private queueSync: QueueSyncService,
         private aiPrefill: AiPrefillService
 
@@ -235,16 +234,31 @@ import {
           .map(id => groups.find(group => group.id === id) as Offence);
     }
 
+    get isWalkOffCase(): boolean {
+        return isWalkOff(this.data.getEnviroPost() || this.enviro_post);
+    }
+
+    get shownTotal(): number {
+        return this.isWalkOffCase ? 7 : 8;
+    }
+
+    get shownStep(): number {
+        if (this.isWalkOffCase && this.currentStep > 3) {
+            return this.currentStep - 1;
+        }
+        return this.currentStep;
+    }
+
     get stepTitle(): string {
         return this.stepTitles[this.currentStep] ?? '';
     }
 
     get stepProgress(): number {
-        return ((this.currentStep - 1) / 7) * 100;
+        return ((this.shownStep - 1) / (this.shownTotal - 1)) * 100;
     }
 
     get nextStepTitle(): string {
-        return this.stepTitles[this.currentStep + 1] ?? '';
+        return this.stepTitles[this.peekStep(1)] ?? '';
     }
 
     get showOffender2(): boolean {
@@ -299,9 +313,13 @@ import {
         const needed = enviroStepperStep(this.data.getEnviroPost() || this.enviro_post, this.validationOptions());
         if (Number.isFinite(parsed) && parsed > 1) {
             this.currentStep = Math.min(parsed, needed);
-            return;
+        } else {
+            this.currentStep = needed;
         }
-        this.currentStep = needed;
+        if (this.currentStep === 3 && this.isWalkOffCase) {
+            this.stampWalkOffProofs();
+            this.currentStep = 4;
+        }
     }
 
     async printImageFromUrl(imageUrl: string) {
@@ -331,14 +349,40 @@ import {
 
         const checker = this.validator();
         if (checker && this.currentStep < 8) {
-            this.currentStep++;
+            this.currentStep = this.adjacentStep(1);
         }
     } 
 
     previousStep() {
         if (this.currentStep > 1) {
-            this.currentStep--;
+            this.currentStep = this.adjacentStep(-1);
         }
+    }
+
+    private peekStep(direction: 1 | -1): number {
+        let step = this.currentStep + direction;
+        if (step === 3 && this.isWalkOffCase) {
+            step += direction;
+        }
+        return step;
+    }
+
+    private adjacentStep(direction: 1 | -1): number {
+        const step = this.peekStep(direction);
+        if (this.isWalkOffCase && (this.currentStep === 3 || step === 4 || step === 2)) {
+            this.stampWalkOffProofs();
+        }
+        return step;
+    }
+
+    private stampWalkOffProofs(): void {
+        const enviro = this.data.getEnviroPost() || this.enviro_post;
+        if (!enviro) {
+            return;
+        }
+        this.enviro_post = enviro;
+        applyWalkOffProofs(enviro, this.data.getAddressVerifiedBy(), this.data.getIDShown());
+        this.data.setEnviroPost(enviro);
     }
 
     assignOfficerId() 
@@ -386,8 +430,13 @@ import {
             return;
         }
 
+        if (isWalkOff(this.enviro_post)) {
+            this.stampWalkOffProofs();
+        }
+
         const source = this.enviro_post;
         const place = placeFromEnviro(source);
+        const walkOff = isWalkOff(source);
         const notebookComplete = !findFirstMissingNotebookField(source);
         const wasOffender2 = this.data.isOffender2Draft();
 
@@ -409,7 +458,9 @@ import {
                     });
                 }
 
-                await this.printPostedTicket(this.fpn || result.response);
+                if (!walkOff) {
+                    await this.printPostedTicket(this.fpn || result.response);
+                }
                 this.data.noteFpnIssued(source, result.response, wasOffender2);
                 this.settleAi(source, result.response, notebookComplete);
 
@@ -418,14 +469,11 @@ import {
                     return;
                 }
 
-                await this.presentIssueFollowUp(result.message, result.status, source, result.response, place, notebookComplete, wasOffender2);
+                await this.presentIssueFollowUp(result.message, result.status, source, result.response, place, notebookComplete, wasOffender2, walkOff);
                 return;
             }
 
             if (result.status === 'queued') {
-                if (!result.message.includes('already uploading')) {
-                    this.offlineTicket.printFor(source).catch(() => undefined);
-                }
                 this.queueSync.start();
                 this.data.noteFpnIssued(source, result.response, wasOffender2);
                 this.settleAi(source, result.response, notebookComplete);
@@ -435,7 +483,7 @@ import {
                     return;
                 }
 
-                await this.presentIssueFollowUp(result.message, result.status, source, result.response, place, notebookComplete, wasOffender2);
+                await this.presentIssueFollowUp(result.message, result.status, source, result.response, place, notebookComplete, wasOffender2, walkOff);
                 return;
             }
 
@@ -576,6 +624,7 @@ import {
         place: OffenderPlace,
         notebookComplete: boolean,
         wasOffender2: boolean,
+        walkOff = false,
     ): Promise<void> {
         const queued = status === 'queued';
         const match = issuedIdentity(source, response);
@@ -592,7 +641,7 @@ import {
             });
         }
 
-        if (!wasOffender2) {
+        if (!wasOffender2 && !walkOff) {
             buttons.push({
                 text: 'Offender 2',
                 handler: () => this.beginOffender2(place),
@@ -605,12 +654,18 @@ import {
         });
 
         let followUp = message;
-        if (!notebookComplete && wasOffender2) {
+        if (!notebookComplete && (wasOffender2 || walkOff)) {
             followUp = `${message} Complete the notebook entries before another FPN.`;
         } else if (!notebookComplete) {
-            followUp = `${message} You can print now. Complete the notebook entry before the next FPN, or issue Offender 2 for this incident.`;
+            followUp = queued
+                ? `${message} The FPN is in the queue. Choose Print offline there for a device copy. Complete the notebook entry before the next FPN, or issue Offender 2 for this incident.`
+                : `${message} You can print now. Complete the notebook entry before the next FPN, or issue Offender 2 for this incident.`;
         } else if (stillOutstanding) {
             followUp = `${message} Complete the outstanding notebook entry before another FPN.`;
+        }
+
+        if (queued && !walkOff && notebookComplete) {
+            followUp = `${followUp} Choose Print offline in the queue for a device copy.`;
         }
 
         const alert = await this.alertController.create({
@@ -672,22 +727,15 @@ import {
         this.applyPostedTicketIdentity(payload);
 
         const ticketUrl = this.resolveServerTicketUrl(payload);
-        if (ticketUrl) {
-            try {
-                await this.printer.printImage(ticketUrl);
-                return;
-            } catch {
-                // Server ticket images are often missing on later FPNs. Print locally instead.
-            }
+        if (!ticketUrl) {
+            this.presentAlert('Print', 'The office ticket is not ready to print.');
+            return;
         }
 
         try {
-            const printed = await this.offlineTicket.printFor(this.enviro_post);
-            if (!printed) {
-                this.presentAlert('Print Error', 'Unable to print ticket.');
-            }
+            await this.printer.printImage(ticketUrl);
         } catch (error: any) {
-            this.presentAlert('Print Error', error?.message || 'Unable to print ticket.');
+            this.presentAlert('Print Error', error?.message || 'The office ticket could not be printed.');
         }
     }
 
@@ -745,11 +793,10 @@ import {
                         this.isSubmitting = false;
 
                         if (result.status === 'queued') {
-                            this.offlineTicket.printFor(source).catch(() => undefined);
                             this.data.noteFpnIssued(source, null, wasOffender2);
                             this.settleAi(source, null, notebookComplete);
                             const extra = notebookComplete ? '' : ' Complete the notebook entry before the next FPN.';
-                            this.presentAlert('FPN Saved', `FPN Saved.${extra}`);
+                            this.presentAlert('FPN Saved', `FPN saved. It is in the queue. Choose Print offline there for a device copy.${extra}`);
                             this.cancel('/queue');
                             return;
                         }

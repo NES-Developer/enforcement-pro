@@ -11,6 +11,7 @@ describe('TicketService', () => {
   let data: DataService;
 
   beforeEach(() => {
+    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         {
@@ -77,5 +78,33 @@ describe('TicketService', () => {
     expect(html).toContain('www.paymyfpn.co.uk/fpn/test-council');
     expect(html).toContain('width="120"');
     expect(html).toContain('1234567890');
+  });
+
+  it('fills the site ticket template and logo sent with FPN data', () => {
+    spyOn(data, 'pickOfflineTicket').and.returnValue({
+      id: 9,
+      name: 'Ticket',
+      offence_group_ids: [],
+      logo_width: 250,
+      template: '<p>{{SITE_LOGO}}</p><h4>Ref No: {{FPN_NUMBER}}</h4><p>{{FIRST_NAME}} {{LAST_NAME}}</p>',
+    });
+    spyOn(data, 'getOfflineLogo').and.returnValue('data:image/png;base64,abc');
+
+    const post = new EnviroPost();
+    post.fpn_number = '123456789';
+    post.barcode = '1234567890';
+    post.first_name = 'Jane';
+    post.last_name = 'Doe';
+    post.offence_id = 1;
+    post.offence_type_id = 9;
+
+    const html = service.generateWelcomeTicket(post);
+
+    expect(html).toContain('data:image/png;base64,abc');
+    expect(html).toContain('Ref No: 123456789');
+    expect(html).toContain('Jane');
+    expect(html).toContain('SST Typewriter');
+    expect(html).toContain('font-size: 26px');
+    expect(html).not.toContain('How To Pay');
   });
 });

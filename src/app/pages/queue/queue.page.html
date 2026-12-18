@@ -8,7 +8,7 @@
         <div class="ep-page-head">
             <p class="ep-kicker">Pending work</p>
             <h1>Submission queue</h1>
-            <p>Review, generate, print, then send.</p>
+            <p>Review and send. Print offline makes a device copy from the site ticket template. It is not automatic, and it is not the office ticket.</p>
         </div>
 
         <div class="ep-empty" *ngIf="!enviro_que_addition?.length">
@@ -44,7 +44,7 @@
             <div class="ep-ticket__actions" style="margin-top: 10px;">
                 <ion-button *ngIf="needsNotebook(enviro_post)" size="small" (click)="openNotebook(enviro_post)">Notebook</ion-button>
                 <ion-button *ngIf="!enviro_post.html_bool" size="small" (click)="generateTicket(enviro_post)">Generate ticket</ion-button>
-                <ion-button size="small" color="dark" (click)="printOfflineTicket(enviro_post)">Print</ion-button>
+                <ion-button size="small" color="dark" (click)="printOfflineTicket(enviro_post)">Print offline</ion-button>
                 <ion-button *ngIf="enviro_post.html_bool" size="small" color="danger" (click)="enviro_post.html_bool = false">Close preview</ion-button>
             </div>
 

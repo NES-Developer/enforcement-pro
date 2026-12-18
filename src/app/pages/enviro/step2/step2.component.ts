@@ -19,7 +19,7 @@ import { ValidatePersonService } from 'src/app/services/validate-person.service'
 import { AlertController, IonInput } from '@ionic/angular';
 import { EnviroPage } from '../enviro.page';
 import { formatDateOfBirth, isValidDateOfBirth, parseDateOfBirth } from '../../../helpers/fpn-core-validation';
-import { ensureWalkOff, isWalkOff } from '../../../helpers/walk-off';
+import { applyWalkOffProofs, clearWalkOffProofs, ensureWalkOff, isWalkOff } from '../../../helpers/walk-off';
 
 @Component({
     selector: 'app-step2',
@@ -260,12 +260,48 @@ export class Step2Component implements OnInit {
     }
 
     setWalkOff(enabled: boolean): void {
-        this.enviro_post.subject_type = enabled ? 'walkoff' : 'offender';
+        if (enabled) {
+            this.clearOffenderDetails();
+            this.enviro_post.subject_type = 'walkoff';
+            applyWalkOffProofs(this.enviro_post, this.data.getAddressVerifiedBy(), this.data.getIDShown());
+        } else {
+            clearWalkOffProofs(this.enviro_post, this.data.getAddressVerifiedBy(), this.data.getIDShown());
+            this.clearWalkOffDetails();
+            this.enviro_post.subject_type = 'offender';
+            this.validation_message = 'Please provide information and validate details';
+        }
         ensureWalkOff(this.enviro_post);
         if (enabled && this.data.getCarMakes().length === 0) {
             this.fpnPage.getFPNData();
         }
         this.saveEnviroData();
+    }
+
+    private clearOffenderDetails(): void {
+        this.enviro_post.salutation = '';
+        this.enviro_post.first_name = '';
+        this.enviro_post.last_name = '';
+        this.enviro_post.address = '';
+        this.enviro_post.town = '';
+        this.enviro_post.post_code = '';
+        this.enviro_post.email = '';
+        this.enviro_post.phone = '';
+        this.enviro_post.date_of_birth = '';
+        this.birthDay = null;
+        this.birthMonth = null;
+        this.birthYear = null;
+        this.validation_message = '';
+    }
+
+    private clearWalkOffDetails(): void {
+        const walkOff = ensureWalkOff(this.enviro_post);
+        walkOff.vehicle_state = '';
+        walkOff.registration_plate = '';
+        walkOff.car_make_id = 0;
+        walkOff.car_model_id = 0;
+        walkOff.car_colour_id = 0;
+        walkOff.clothing_details = '';
+        walkOff.statement_key = '';
     }
 
     loadData() {
