@@ -25,7 +25,7 @@ export class LoginPage implements OnInit {
 
     login: Login;
     token: string = '';
-    appVersion: string = 'Beta (1601)';
+    appVersion: string = 'Beta (1650)';
 
     constructor(
         private apiService: ApiService,
